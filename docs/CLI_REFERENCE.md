@@ -54,7 +54,7 @@ All 30 top-level commands. Sub-commands and compound entries (`demo <name>`,
 | `doctor` | Check local routed-surface diagnostics and bypass caveats. | Local-only | This file §1, [docs/DOCTOR.md](./DOCTOR.md) |
 | `evidence` | Bundle and verify local Boundary evidence artifacts (`evidence bundle`, `evidence verify`). | Local-only | This file §1, [docs/EVIDENCE_BUNDLE.md](./EVIDENCE_BUNDLE.md) |
 | `audit` | Pretty-print structured decision records from a log file or stdin. | Local-only | This file §14 |
-| `revoke` | Revoke an agent on `boundary serve` routes so its next routed action is denied (`--lift` undoes it). | Implemented, tested | This file §15A |
+| `revoke` | Revoke an agent so its next routed action is denied (`--lift` undoes it). On `boundary serve`, the agent ID is the caller-declared header, not an authenticated identity. | Implemented, tested | This file §15A |
 | `trust` | Inspect or reset trust state for an agent (`trust show`, `trust reset`). | Local-only | This file §15 |
 | `completion` | Print a static shell completion script (`completion bash`, `completion zsh`, `completion fish`). | Local-only | This file §16 |
 
@@ -528,6 +528,16 @@ enforces policy only for the routed path; it does not govern what arrives at the
 upstream directly. See [docs/adapters/MCP.md](./adapters/MCP.md) for the full
 adapter lifecycle, bypass model, and policy shape.
 
+**Agent identity on this route is caller-declared.** `boundary serve` reads
+the agent ID from the `X-Governance-Agent-ID` header (or the legacy and
+`X-MCP-Agent-ID` aliases). It does not authenticate that value. Revocation
+targets the ID the route records, so a request that omits the header, or
+sends a different ID, is not matched by `revoked:<id>`. Run
+`serve --require-agent-id` so a missing ID fails closed. That flag still
+does not authenticate the header; it only rejects an absent one. This is a
+stop control for identified routes, not authentication. Identity binding is
+a separate, deferred track.
+
 ## 14. Audit Command
 
 ```bash
@@ -629,6 +639,17 @@ The write is atomic (temp file, then rename). `--lift` removes the file.
   against DIR (signed with `--receipt-seed`). A directory that can't be loaded,
   or that drops or changes a built-in rule, blocks every call.
   (`internal/boundarycli/securegithub_revoke_test.go`.)
+- **Identity on `boundary serve`:** revocation targets the agent ID the
+  route records. On `boundary serve` that ID comes from the
+  `X-Governance-Agent-ID` header (or the legacy and `X-MCP-Agent-ID`
+  aliases) and is not authenticated. A request that omits the header, or
+  sends a different ID, is not matched by `revoked:<id>`. Run
+  `boundary serve --require-agent-id` so a missing ID fails closed. That
+  flag still does not authenticate the header; it only rejects an absent
+  one. This is a stop control for identified routes, not authentication.
+  On the Claude Code hook and Secure GitHub, the ID comes from operator
+  config (`--agent-id` or the hook default), so the same header spoof
+  does not apply there.
 - **Scope:** routed actions only. Revocation covers what goes through
   `boundary serve`, the tools the hook routes, and the Secure GitHub route when
   it's started with `--policies`. It doesn't reach tools the hook doesn't
