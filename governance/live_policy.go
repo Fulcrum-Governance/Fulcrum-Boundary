@@ -31,6 +31,12 @@ type policyBundle struct {
 	err         error
 }
 
+// duringPolicyReload, if set, runs after the policy directory has been
+// hashed and loaded and before the post-load fingerprint is taken. Tests
+// use it to change the directory between the two fingerprints so the
+// mid-reload branch is deterministic. Production leaves it nil.
+var duringPolicyReload func(dir string)
+
 // activePolicies returns the bundle that decides this evaluation. Without a
 // PolicyDir it is the construction-time bundle. With one, it fingerprints the
 // directory and reloads when anything moved, so the next evaluation after a
@@ -66,6 +72,9 @@ func (p *Pipeline) activePolicies() *policyBundle {
 	// The files may have moved while they were hashed and loaded; then the
 	// rules cannot be tied to one hash, so this evaluation blocks and the
 	// next one reloads.
+	if duringPolicyReload != nil {
+		duringPolicyReload(p.policyDir)
+	}
 	after, err := policyDirFingerprint(p.policyDir)
 	if err != nil || after != before {
 		return &policyBundle{err: fmt.Errorf("policy bundle changed during reload")}
