@@ -69,6 +69,10 @@ archives:
 checksum:
   name_template: SHA256SUMS
   algorithm: sha256
+  # Release extra_files are uploaded but not checksummed unless listed here.
+  # This is what puts the hook installer in SHA256SUMS.
+  extra_files:
+    - glob: scripts/install-claude-code.sh
 
 # SPDX SBOM (one per static archive), generated with syft. The per-runner
 # native-cgo archives (built outside goreleaser in .github/workflows/release.yml,
