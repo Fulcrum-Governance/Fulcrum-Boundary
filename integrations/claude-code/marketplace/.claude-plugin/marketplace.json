@@ -20,8 +20,8 @@
       "source": {
         "source": "github",
         "repo": "fulcrum-governance/fulcrum-boundary",
-        "ref": "v0.14.1",
-        "sha": "487082d7c39bb8a81f19e758ee5c853321c5e1e3"
+        "ref": "v0.15.0",
+        "sha": "fe2f598f1337ae9b8ff9dad94ea9505b71146709"
       }
     }
   ]

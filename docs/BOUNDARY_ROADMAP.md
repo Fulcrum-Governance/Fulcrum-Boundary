@@ -9,12 +9,11 @@ actually governs.
 
 Three rules govern this page:
 
-- **Current published release is `v0.14.1`.** The baseline below, Phase 0A,
+- **Current published release is `v0.15.0`.** The baseline below, Phase 0A,
   Phase 1 (`boundary test`), and the Claude Code hook lane shipped in earlier
-  releases and remain in `v0.14.1`. They are exercised by tests and the two
-  fixture-only demo lanes. The `v0.15.0` candidate on main adds live policy
-  reload and `boundary revoke` (FUL-771, FUL-772). It is not published until
-  the tag exists.
+  releases and remain in `v0.15.0`. They are exercised by tests and the two
+  fixture-only demo lanes. `v0.15.0` adds live policy reload and
+  `boundary revoke` (FUL-771, FUL-772).
 - **History stays history.** `v0.8.0` remains the Phase 0A record-trust tag:
   `DecisionRecordV2`, `boundary explain`, `boundary replay`, and record-location
   UX. It does not include `boundary test`.
@@ -30,7 +29,7 @@ anything on this roadmap, and no roadmap item adds a new governed action surface
 
 ---
 
-## Baseline (shipped — current published release: `v0.14.1`)
+## Baseline (shipped — current published release: `v0.15.0`)
 
 These are the verdict-and-record capabilities you can rely on today. They are
 local-first, fixture-safe, and require no account, no cloud, and no live calls.
@@ -82,12 +81,12 @@ its own, and shell use outside Claude Code are bypasses. Ledger entries:
 
 ---
 
-## Shipped on main — v0.15.0 candidate (FUL-771, FUL-772)
+## Shipped in `v0.15.0` — live policy reload and revoke (FUL-771, FUL-772)
 
-> **On `main`, not yet tagged.** This is the current candidate for `v0.15.0`.
-> The published release remains `v0.14.1` until a `v0.15.0` tag is published.
+> **In the published `v0.15.0` release.** Live policy reload and
+> `boundary revoke` are part of the current published release.
 
-| Capability | What it does on main |
+| Capability | What it does today |
 | --- | --- |
 | Live policy reload | `boundary serve` re-hashes its policy directory before every evaluation and reloads it when the contents change. A failed or racing reload returns `check_indeterminate` and does not forward the call. Routed actions only. |
 | `boundary revoke` / `--lift` | Writes an agent-scoped deny rule (`revoked:<id>`) into the policy directory so the agent's next routed action is denied. It does not undo actions that already ran. On `boundary serve`, the agent ID is the caller-declared request header, not an authenticated identity; a missing ID returns `check_indeterminate` by default. |

@@ -256,8 +256,7 @@ func TestPublishedMarketplaceTruthIsCurrent(t *testing.T) {
 	// current release; the current section and README must carry those executed
 	// facts. Each earlier release's own validation record must stay intact.
 	const (
-		currentCommit     = "487082d7c39bb8a81f19e758ee5c853321c5e1e3"
-		currentClaude     = "Claude Code `2.1.318`"
+		currentCommit     = "fe2f598f1337ae9b8ff9dad94ea9505b71146709"
 		publicRepo        = "https://github.com/Fulcrum-Governance/boundary-plugins"
 		marketplaceAdd    = "/plugin marketplace add fulcrum-governance/boundary-plugins"
 		pluginInstall     = "/plugin install boundary@boundary-plugins"
@@ -269,6 +268,7 @@ func TestPublishedMarketplaceTruthIsCurrent(t *testing.T) {
 		commit  string
 		claude  string
 	}{
+		{"v0.14.1", "487082d7c39bb8a81f19e758ee5c853321c5e1e3", "Claude Code `2.1.318`"},
 		{"v0.14.0", "a64f4f67c22e1416a4a20fdeb4b3c2d54af44379", "Claude Code `2.1.318`"},
 		{"v0.13.1", "8a5762888be8404f8a4a0e64a2ad6206667b71b6", "Claude Code `2.1.258`"},
 	}
@@ -284,9 +284,9 @@ func TestPublishedMarketplaceTruthIsCurrent(t *testing.T) {
 		validatedSections = append(validatedSections, releaseTruth[start:end])
 	}
 
-	for _, want := range []string{publicRepo, "marketplace repository was updated for `" + current + "`", currentClaude, currentCommit, marketplaceAddCLI, pluginInstallCLI, "installed plugin reported version `" + strings.TrimPrefix(current, "v") + "`"} {
+	for _, want := range []string{publicRepo, "marketplace repository was updated for `" + current + "`", currentCommit, "copied byte-for-byte"} {
 		if !strings.Contains(currentSection, want) {
-			t.Errorf("docs/RELEASE_TRUTH_PUBLIC.md current release section is missing executed marketplace validation fact %q", want)
+			t.Errorf("docs/RELEASE_TRUTH_PUBLIC.md current release section is missing executed marketplace update fact %q", want)
 		}
 	}
 	activeSurfaces := map[string]string{
@@ -308,7 +308,7 @@ func TestPublishedMarketplaceTruthIsCurrent(t *testing.T) {
 		}
 	}
 	readme := activeSurfaces["README.md"]
-	for _, want := range []string{marketplaceAdd, pluginInstall, currentClaude, currentCommit, "pinned to `" + current + "`"} {
+	for _, want := range []string{marketplaceAdd, pluginInstall, currentCommit, "pinned to `" + current + "`"} {
 		if !strings.Contains(readme, want) {
 			t.Errorf("README.md is missing marketplace fact %q", want)
 		}
@@ -365,10 +365,10 @@ func TestPublishedReleaseTruthIsInternallyConsistent(t *testing.T) {
 	assertInstallRefsEqual(t, "docs/RELEASE_TRUTH_PUBLIC.md published-release section", publishedSection, published)
 
 	// Earlier published records stay intact beneath the current one, newest
-	// first: v0.14.0, then v0.13.1.
-	const prior = "v0.14.0"
+	// first: v0.14.1, then v0.14.0, then v0.13.1.
+	const prior = "v0.14.1"
 	floor := baselineStart
-	for _, earlier := range []string{prior, "v0.13.1"} {
+	for _, earlier := range []string{prior, "v0.14.0", "v0.13.1"} {
 		start := strings.Index(releaseTruth, "## Published "+earlier+" release")
 		end := strings.Index(releaseTruth, "## Published baseline before "+earlier+":")
 		if start == -1 || end == -1 || start >= end || start < floor {

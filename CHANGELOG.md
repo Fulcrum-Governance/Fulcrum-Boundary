@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.15.0] - 2026-12-01
+
 ### Added
 
 - **Live policy reload and `boundary revoke` (FUL-771, implemented, tested).**
@@ -931,7 +933,8 @@ Initial public release of the project now known as Fulcrum Boundary.
 
 ---
 
-[Unreleased]: https://github.com/Fulcrum-Governance/Fulcrum-Boundary/compare/v0.14.1...HEAD
+[Unreleased]: https://github.com/Fulcrum-Governance/Fulcrum-Boundary/compare/v0.15.0...HEAD
+[0.15.0]: https://github.com/Fulcrum-Governance/Fulcrum-Boundary/compare/v0.14.1...v0.15.0
 [0.14.1]: https://github.com/Fulcrum-Governance/Fulcrum-Boundary/compare/v0.14.0...v0.14.1
 [0.14.0]: https://github.com/Fulcrum-Governance/Fulcrum-Boundary/compare/v0.13.1...v0.14.0
 [0.13.1]: https://github.com/Fulcrum-Governance/Fulcrum-Boundary/compare/v0.13.0...v0.13.1
