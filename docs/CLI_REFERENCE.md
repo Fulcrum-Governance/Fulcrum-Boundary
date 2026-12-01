@@ -54,6 +54,7 @@ All 30 top-level commands. Sub-commands and compound entries (`demo <name>`,
 | `doctor` | Check local routed-surface diagnostics and bypass caveats. | Local-only | This file §1, [docs/DOCTOR.md](./DOCTOR.md) |
 | `evidence` | Bundle and verify local Boundary evidence artifacts (`evidence bundle`, `evidence verify`). | Local-only | This file §1, [docs/EVIDENCE_BUNDLE.md](./EVIDENCE_BUNDLE.md) |
 | `audit` | Pretty-print structured decision records from a log file or stdin. | Local-only | This file §14 |
+| `revoke` | Revoke an agent on `boundary serve` routes so its next routed action is denied (`--lift` undoes it). | Implemented, tested | This file §15A |
 | `trust` | Inspect or reset trust state for an agent (`trust show`, `trust reset`). | Local-only | This file §15 |
 | `completion` | Print a static shell completion script (`completion bash`, `completion zsh`, `completion fish`). | Local-only | This file §16 |
 
@@ -203,8 +204,14 @@ Stateful route to the official GitHub MCP endpoint:
 boundary mcp secure-github \
   --source-owner SOURCE_OWNER --source-repo SOURCE_REPO --source-issue 123 \
   --target-owner TARGET_OWNER --target-repo TARGET_REPO --target-branch main \
-  --token-env GITHUB_PERSONAL_ACCESS_TOKEN
+  --token-env GITHUB_PERSONAL_ACCESS_TOKEN \
+  --agent-id claude-code --policies .boundary/policies   # optional: live revocation
 ```
+
+`--agent-id` (default `claude-code`) is the agent the route records and what
+`boundary revoke --agent` names. `--policies DIR` loads DIR on every tool call
+(see §15A); `--receipt-seed PATH` signs every decision record with the 64-hex
+Ed25519 seed at PATH.
 
 The denied-write path must report `actual action: DENY`,
 `reason: lethal_trifecta_detected`, `upstream_called=false`, and
@@ -585,6 +592,51 @@ state for the agent and operates on the in-process standalone backend only — i
 accepts no backend flags. These commands are diagnostic utilities; they do not
 alter governance policy or affect running pipeline evaluations directly.
 
+## 15A. Revoke Command
+
+```bash
+boundary revoke --agent agent-7 --policies ./policies/ --reason "approval withdrawn"
+boundary revoke --agent agent-7 --policies ./policies/ --lift
+```
+
+`boundary revoke` writes `revoked-<agent>.yaml` into the policy directory: one
+`deny` rule named `revoked:<agent>`, scoped to that agent, matching every tool.
+The write is atomic (temp file, then rename). `--lift` removes the file.
+
+- **Implemented and tested:** `boundary serve` re-hashes its policy directory
+  before every evaluation and reloads it when the hash changes, so the next
+  routed action from the revoked agent is denied and is not forwarded. That
+  includes a request the agent queued before the revoke and a retry of a call
+  that was allowed earlier. The decision record carries `matched_rule:
+  revoked:<agent>` and the hash of the bundle that decided, and it verifies
+  against the policy directory with `boundary verify-record`.
+  (`internal/boundarycli/revoke_test.go`, `TestNextActionTest_*`.)
+- **Fails closed (tested):** if the directory can't be loaded, or changes while
+  it's being loaded, the evaluation returns `check_indeterminate` and nothing is
+  forwarded. Boundary doesn't fall back to the previous rules.
+- **Claude Code hook (implemented and tested):** `boundary hook pretooluse
+  --policies DIR` reads the same directory on every call, so the revoked
+  agent's next routed Bash or edit call is denied the same way, with a record
+  that verifies against DIR (signed with `--receipt-seed`). The bundle can only
+  make the compiled-in verdict stricter, and a bundle that can't be loaded
+  denies regardless of `--failmode`.
+  (`internal/boundarycli/hook_revoke_test.go`.)
+- **Secure GitHub MCP route (implemented and tested):** `boundary mcp
+  secure-github --policies DIR` writes the route's built-in rules to
+  `DIR/secure-github-mcp.yaml` if it's missing and reads DIR on every tool
+  call, so `boundary revoke --agent <id>` (matching the route's `--agent-id`)
+  denies the next call before GitHub is called, with a record that verifies
+  against DIR (signed with `--receipt-seed`). A directory that can't be loaded,
+  or that drops or changes a built-in rule, blocks every call.
+  (`internal/boundarycli/securegithub_revoke_test.go`.)
+- **Scope:** routed actions only. Revocation covers what goes through
+  `boundary serve`, the tools the hook routes, and the Secure GitHub route when
+  it's started with `--policies`. It doesn't reach tools the hook doesn't
+  route, or anything that bypasses the route.
+- **No undo:** revoking stops what comes next. It doesn't undo actions that
+  already ran, and it doesn't cancel a call that was already forwarded before
+  the policy file landed.
+
 ## 16. Completion Command
 
 ```bash
@@ -629,6 +681,8 @@ that can diverge from it. The full integration is
 | `--dir DIR` | `.boundary/hook` (`BOUNDARY_HOOK_DIR`) | Directory decision records are written to. |
 | `--failmode open\|closed\|ask` | `ask` (`BOUNDARY_HOOK_FAILMODE`) | Posture on an internal **fault** — event unparseable, nothing to classify, classifier error. `ask` prompts, `open` allows, `closed` denies. A Boundary `deny` always blocks regardless. |
 | `--agent-id ID` | `claude-code` (`BOUNDARY_HOOK_AGENT_ID`) | Advisory agent-id label written to the record. Nothing authenticates it. |
+| `--policies DIR` | none (`BOUNDARY_HOOK_POLICY_DIR`) | Operator policy directory, loaded fresh on every call. Each routed call is also checked against it; it can only make the verdict stricter, and a bundle that can't be loaded denies regardless of `--failmode`. This is how `boundary revoke` reaches the hook (§15A). |
+| `--receipt-seed FILE` | off | Sign every decision record with the Ed25519 seed in FILE (64 hex chars). A seed that can't be loaded exits 1. |
 
 Reads one Claude Code `PreToolUse` event as JSON on stdin and writes the decision
 as JSON on stdout. The JSON, not the exit code, is what stops a tool call: the
