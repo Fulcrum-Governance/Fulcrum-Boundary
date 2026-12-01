@@ -110,6 +110,10 @@ release:
   # local-only and fixture-safe; see docs/EVIDENCE_BUNDLE.md).
   extra_files:
     - glob: .release-extras/boundary-evidence.tar.gz
+    # The hook installer is fetched by raw URL at the tag. Shipping it as a
+    # release asset puts it in SHA256SUMS so that copy can be checked against
+    # the same manifest as the archives.
+    - glob: scripts/install-claude-code.sh
   header: |
     ## Install
 
