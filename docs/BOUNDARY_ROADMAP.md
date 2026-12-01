@@ -85,7 +85,7 @@ its own, and shell use outside Claude Code are bypasses. Ledger entries:
 ## Shipped on main — v0.15.0 candidate (FUL-771, FUL-772)
 
 > **On `main`, not yet tagged.** This is the current candidate for `v0.15.0`.
-> The published release remains `v0.14.1` until Tony approves a tag.
+> The published release remains `v0.14.1` until a `v0.15.0` tag is published.
 
 | Capability | What it does on main |
 | --- | --- |
@@ -145,9 +145,9 @@ fixture-safe reproduction step. It reproduces the *decision*, not the absence of
 upstream side effects. `boundary replay` is a released command (reference:
 [`docs/CLI_REFERENCE.md`](CLI_REFERENCE.md) §11), included in the published `v0.13.0` release.
 
-### Both proof-lane records are first-class
+### Both demo-lane records are first-class
 
-The records from both proof-lane demos are easy to locate, verify, explain, and
+The records from both fixture-only demo lanes are easy to locate, verify, explain, and
 replay end-to-end — so the github-lethal-trifecta and command-secret-exfil
 records are a worked example of the full find → verify → explain → replay loop
 ([`docs/examples/README.md`](examples/README.md)).

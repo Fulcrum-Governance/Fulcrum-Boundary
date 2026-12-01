@@ -31,7 +31,7 @@ fallback for the MCP lane.
 | Surface | Status | Limit |
 |---|---|---|
 | MCP adapter | Production | Governs MCP routes forced through Boundary. |
-| Secure GitHub | Preview | Fixture proof and opt-in conformance do not close deployment bypasses. |
+| Secure GitHub | Preview | Fixture demo and opt-in conformance do not close deployment bypasses. |
 | Command Boundary | Delivered preview | Routed command paths only. |
 | Edit Boundary | Delivered preview | Routed edit envelopes only. |
 | Policy-as-code testing | Local-only | `boundary test` checks routed request fixtures against local policy bundles. |

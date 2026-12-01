@@ -93,7 +93,8 @@ below 404s until `v0.15.0` is published.
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/Fulcrum-Governance/Fulcrum-Boundary/v0.15.0/scripts/install-claude-code.sh -o install-claude-code.sh
-# Check the file against the release SHA256SUMS when the tag exists, or:
+# When the tag exists, check the file against the release SHA256SUMS (the
+# script is listed there) and, from the downloaded file:
 #   gh attestation verify install-claude-code.sh --repo Fulcrum-Governance/Fulcrum-Boundary
 sh install-claude-code.sh
 ```
@@ -126,7 +127,7 @@ record; verify it with `boundary verify-record` on the path the drill prints.
 > routed through the configured hook, and direct or bypass routes remain
 > outside it.
 
-## What just happened
+## What the hook drill just did
 
 - **Decided before execution.** Claude Code's `PreToolUse` hook handed the
   tool call to `boundary hook pretooluse` before the tool ran; a `deny` means
@@ -239,11 +240,12 @@ boundary verify-record github-lethal-trifecta-artifacts/decision-record.json
 
 Independent verifiers ship in [Python](./verifiers/python/),
 [TypeScript](./verifiers/typescript/), and [Rust](./verifiers/rust/), pinned to
-the Go implementation by committed conformance vectors. For null and
-wrong-typed known fields, the Go verifier rejects the record while the
-Python, TypeScript, and Rust verifiers currently accept it when rehashed.
-See the known-divergences list in [`docs/VERIFIER_PARITY.md`](./docs/VERIFIER_PARITY.md)
-(FUL-655). Optional Ed25519
+the Go implementation on the committed conformance corpus. Outside that
+corpus they are not equally strict: for null and wrong-typed known fields,
+the Go verifier rejects the record, while the Python, TypeScript, and Rust
+verifiers accept it if the decision hash was recomputed over the altered
+record and report `hash-mismatch` if it was not. See the known-divergences
+list in [`docs/VERIFIER_PARITY.md`](./docs/VERIFIER_PARITY.md) (FUL-655). Optional Ed25519
 signing is off by default and adds authorship for operators who manage keys.
 
 A recomputing hash detects changes to covered record fields. It does not prove
@@ -300,7 +302,7 @@ above first shipped in `v0.13.0` and remains included; see the
 | Surface | Status | Limit |
 |---|---|---|
 | MCP adapter | Production | Governs MCP routes forced through Boundary. |
-| Secure GitHub | Preview | Fixture proof and opt-in conformance do not close deployment bypasses. |
+| Secure GitHub | Preview | Fixture demo and opt-in conformance do not close deployment bypasses. |
 | Command Boundary | Delivered preview | Routed command paths only. |
 | Edit Boundary | Delivered preview | Routed edit envelopes only. |
 | Policy-as-code testing | Local-only | `boundary test` checks routed request fixtures against local policy bundles. |
@@ -379,12 +381,12 @@ security reports follow [SECURITY.md](./SECURITY.md).
 
 Boundary is the open action boundary in the Fulcrum repo family. The hosted operator surfaces, the trust-modeling work and the Lean proof work are private during build. The Lean sources Boundary cites are copied into `docs/proofs/`.
 
-Hypothesis: Boundary's runtime behavior corresponds by design to a
-machine-checked equilibrium analysis in Lean 4 theorems. Those theorems
-are proved in the private Fulcrum-Proofs repo at `30e40ff`; a reference
-copy lives in `docs/proofs/` and is not built or checked in this
-repository. That analysis is a design constraint, not a runtime
-certificate. Boundary itself does not emit `proved` decisions. See
+Hypothesis: Boundary's trust and budget design is intended to correspond
+to equilibrium results stated as Lean 4 theorems. The theorem statements
+are copied into `docs/proofs/` from a private repository; this repository
+does not build or check them, so they are not evidence here. That analysis
+is a design constraint, not a runtime certificate. Boundary itself does
+not emit `proved` decisions. See
 [Proof Boundary](./docs/PROOF_BOUNDARY.md).
 
 ## Project

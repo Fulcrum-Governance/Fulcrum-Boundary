@@ -9,7 +9,7 @@ explicitly says otherwise.
 | Version | Supported |
 |---|---|
 | `main` | Yes |
-| `0.15.x` | Yes, once `v0.15.0` is tagged. This table is updated in the v0.15.0 candidate docs. |
+| `0.15.x` | Yes, once `v0.15.0` is published |
 | `0.14.x` | Yes |
 | `0.13.x` and earlier | No |
 

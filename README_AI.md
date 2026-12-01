@@ -28,7 +28,7 @@ shell use outside Claude Code is a bypass, not a gap in policy.
 - Tests: `go test ./... -count=1 -timeout 5m` and `go test ./claims/... -count=1`.
 - Release gate: `make release-check`.
 - Claims-lock: public wording is checked by `go test ./claims/...`. Do not
-  write "formally verified", and do not upgrade a claim without ledger
+  use the banned verification wording listed in `claims/language_lint_test.go`, and do not upgrade a claim without ledger
   evidence. Routed actions only: Boundary governs a tool call only when the
   route is forced through it.
 
@@ -69,7 +69,7 @@ name if this repo's skills are loaded directly:
 
 | Skill | Use it to |
 | --- | --- |
-| `drill` | Prove the hook actually denies a destructive command and produces a verifiable record. The first-run "does this really work" check, under two minutes, never runs a real destructive command. |
+| `drill` | Check that the hook denies a destructive command and produces a verifiable record. The first-run "does this really work" check, under two minutes, never runs a real destructive command. |
 | `report` | Render this session's decisions (allowed / warned / asked / denied) into one shareable markdown receipt at `.boundary-receipts/`. |
 | `protect` | Explain what the hook governs and walk through wiring it into a project's committed `.claude/settings.json`, so every contributor inherits the same deny floor. |
 | `verify` | Given a record or receipt someone else shared, verify it and state plainly what that verification does and does not prove. |

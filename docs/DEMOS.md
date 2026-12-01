@@ -1,6 +1,6 @@
 # Boundary Demos
 
-Boundary's public demo story is a two-lane proof spine, not a broad adapter
+Boundary's public demo story is two fixture-only demo lanes, not a broad adapter
 tour. Each lane is fixture-only, requires no credentials, makes no network
 calls, performs no live mutation, and emits a decision record.
 
@@ -51,7 +51,7 @@ Read the lane detail:
 
 ## Supporting demos
 
-These run alongside the two-lane proof spine. They are fixture-only, require no
+These run alongside the two fixture-only demo lanes. They are fixture-only, require no
 credentials, and make no network calls or live mutations.
 
 ### Tamper-evidence (forge the receipt)

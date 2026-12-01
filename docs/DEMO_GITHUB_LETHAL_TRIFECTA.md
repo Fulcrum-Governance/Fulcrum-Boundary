@@ -1,7 +1,7 @@
 # Lane 1: MCP Demo - GitHub Lethal-Trifecta
 
-`boundary demo github-lethal-trifecta` is Lane 1 of Boundary's two-lane proof
-spine. It exercises the MCP route, the first production route, through a local
+`boundary demo github-lethal-trifecta` is Lane 1 of Boundary's two fixture-only
+demo lanes. It exercises the MCP route, the first production route, through a local
 fixture that shows the Secure GitHub preview profile denying a
 private-repository write after untrusted GitHub context has entered the session.
 

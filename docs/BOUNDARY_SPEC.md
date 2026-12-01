@@ -70,7 +70,7 @@ only once — in its owning section with a `superseded:` predecessor. No section
 | **C2** | Name = **"Fulcrum Boundary"** (CLI: `boundary`). "MCP Safety Gateway" = **campaign label only**, never the project name. | "GIL / Governance Interception Layer", "Zero-Trust MCP Router", any transport-named title | §1.5 |
 | **C3** | **Standalone OSS, ZERO private-repo dependency** as a release invariant (proven: offline build, empty Fulcrum `go mod graph`). Kernel mode = **documented contract surface only**. | "out-of-process enforcement boundary of the Fulcrum kernel (Redis/NATS/trust/proofs)" | §1.7, §5, §10.7 |
 | **C4** | The word **"production" is reserved for the MCP route only.** Honest per-surface maturity everywhere else (SDK/CLI/Action = `delivered`, not "production"). | "production-grade pre-execution control plane" (whole tool) | §1.6, §4.0 |
-| **C5** | **The spine = TWO demoed proof lanes**, each fixture-only. All other adapters stay in the honest preview matrix, **not** headline. Cut breadth first, never the proof path. | "broad surface — 6+ adapters + Managed Agents + trust + SQL-AST as headline features" | §1.6, §4.0 |
+| **C5** | **The spine = TWO fixture-only demo lanes**, each fixture-only. All other adapters stay in the honest preview matrix, **not** headline. Cut breadth first, never the demo spine. (Wording updated v0.15.0 from "proof lanes"; decision unchanged.) | "broad surface — 6+ adapters + Managed Agents + trust + SQL-AST as headline features" | §1.6, §4.0 |
 | **C6** | Decision artifacts = **"decision records" (hash-verifiable).** NEVER "cryptographic proof of verdict" — no signing ships. | "receipts / cryptographic proof of verdict" as default language | §1.8, §6 |
 | **C7** | Runtime decisions are **`deterministic` / `classified`, NEVER `proved`.** Lean proofs referenced by correspondence only (`docs/PROOF_BOUNDARY.md`). | "proved runtime / decisions proved by Lean" | §1.9, §3.4, §6.5 |
 | **C8** | **Vendor-neutral copy** — no named competitors / third parties. | named-competitor / named-third-party copy (early fixtures/flags/tests) | §1.10, §7.3 |
@@ -133,13 +133,13 @@ only once — in its owning section with a `superseded:` predecessor. No section
 - **"MCP Safety Gateway" = campaign label ONLY** — the name of the first release campaign, never the project name. It may appear as a campaign heading and survives in claim text (`BND-CLAIM-001`) and `docs/LEXICON.md` as a *governed-route example*, but copy must never read as if the product is called "MCP Safety Gateway."
 - **superseded:** "GIL" / "Governance Interception Layer," "Zero-Trust MCP Router," and any transport-named project title (GIL launch plans `v1`–`v2.1`). Renamed at planning `v3.2` (2026-05-26); repo + module rename shipped 2026-05-27 (`docs/LAUNCH_TRUTH_FREEZE.md`). Do not name the project after one transport.
 
-## 1.4 The spine — TWO demoed proof lanes (LOCKED — resolves C4/C5)
+## 1.4 The spine — TWO fixture-only demo lanes (LOCKED — resolves C4/C5)
 
-The release story is a **tight spine of two flagship proof lanes**, each with a **fixture-only demo** (no credentials, no network, no live mutation). Breadth ships as a labeled preview matrix (§4.2), never as headline features. The canonical spine table is **§4.0**; this is the identity-level statement.
+The release story is a **tight spine of two flagship demo lanes**, each with a **fixture-only demo** (no credentials, no network, no live mutation). Breadth ships as a labeled preview matrix (§4.2), never as headline features. The canonical spine table is **§4.0**; this is the identity-level statement.
 
 - **Lane 1 — MCP, the FIRST PRODUCTION route** (`production`): `boundary demo github-lethal-trifecta` denies a tested write-after-taint action **before upstream** (`upstream_called=false`) with a decision record.
 - **Lane 2 — Command / CLI, a DELIVERED PREVIEW** (`delivered-preview`, routed-only): `boundary demo command-secret-exfil` denies a routed `curl -d @.env …` **before execution** (`executed=false`) with a decision record (underlying fixture/evidence path: `boundary redteam --pack command-secret-exfil`).
-- All other adapters/profiles stay in the **honest preview matrix, not the headline** (§4.2). Do not cut the proof path; cut breadth first.
+- All other adapters/profiles stay in the **honest preview matrix, not the headline** (§4.2). Do not cut the demo spine; cut breadth first.
 - **C4 — the word "production" is reserved for the MCP route only.** Everywhere else uses honest per-surface maturity; the Go SDK core, CLI mechanics, and GitHub Action are `delivered` (genuinely shipped) but are **not** labeled "production." (Full per-surface treatment: §2, §4.)
 - **superseded:** "production-grade pre-execution control plane" as a whole-product maturity claim, and the broad-surface launch (6+ adapters + Managed Agents + trust + SQL-AST as headline features) — `BOUNDARY_SPEC_SERIES.md`. Per-surface truth wins (`docs/RELEASE_TRUTH_PUBLIC.md`).
 
@@ -271,7 +271,7 @@ if !decision.Allowed() { /* block before the tool runs */ }
 ### 2.4.1 Live policy and mid-task revocation (FUL-771, FUL-772)
 
 - **Implemented, tested:** `boundary serve` re-hashes its policy directory before every evaluation and reloads it when the hash changes. A policy write takes effect on the next evaluation after the write lands; there's no restart and no polling interval.
-- **Implemented, tested:** `boundary revoke --agent <id>` adds a deny rule scoped to that agent. Its next routed action, a request queued before the revoke, and a retry of an earlier allowed call are each denied without reaching the upstream, with a signed decision record that names `revoked:<id>` and the hash of the bundle that decided. Other agents are unaffected. `--lift` removes it.
+- **Implemented, tested:** `boundary revoke --agent <id>` adds a deny rule scoped to that agent. Its next routed action, a request queued before the revoke, and a retry of an earlier allowed call are each denied without reaching the upstream, with a decision record (signed when `--receipt-seed` is set) that names `revoked:<id>` and the hash of the bundle that decided. Other agents are unaffected. `--lift` removes it.
 - **Identity caveat (tested as current behavior):** revocation targets the agent ID the route records. On `boundary serve` that ID is taken from the `X-Governance-Agent-ID` header (or the legacy and `X-MCP-Agent-ID` aliases) and is not authenticated. A request that omits the header, or sends a different ID, is not matched by `revoked:<id>`. Run `boundary serve --require-agent-id` so a missing ID fails closed. That flag still does not authenticate the header; it only rejects an absent one. This is a stop control for identified routes, not authentication. On the hook and Secure GitHub, the ID comes from operator config, so the same header spoof does not apply there. (`internal/boundarycli/revoke_test.go`, `TestRevokeOnServe_MatchesCallerAssertedAgentID`.)
 - **Implemented, tested:** a reload that fails, or a directory that changes mid-reload, makes the evaluation `check_indeterminate` (fail-closed); the previous rules are not reused.
 - **Implemented, tested (Claude Code hook, FUL-772):** `boundary hook pretooluse --policies <dir>` (or `BOUNDARY_HOOK_POLICY_DIR`) loads the operator bundle from disk on every invocation and evaluates each routed Bash and edit call against it as well as the compiled-in posture. The stricter verdict wins, so the bundle can't loosen the compiled-in posture or the control-surface guard. After `boundary revoke`, the agent's next routed call, a call issued before the revoke, and a retry of an earlier allowed call are each denied with a record that names `revoked:<id>`, says the call was not executed, verifies against the policy directory, and is signed when `--receipt-seed` is set. `--lift` restores access. A bundle that can't be loaded denies (`hook-operator-policy:unavailable`) whatever `--failmode` says. (`internal/boundarycli/hook_revoke_test.go`.)
@@ -348,9 +348,9 @@ Every decision resolves to **exactly one of five verbs**, all literal outcomes i
 
 **Boundary governs only what routes through it.** This is the single most load-bearing constraint, sharpest for the Command/CLI lane. The **canonical** treatment — both halves (how to ENFORCE the route; the KNOWN BYPASSES) with verified code evidence and forbidden-copy callouts — lives **once** in **§10.0**, and the CLI walkthrough is in §8.2. In short: (i) enforce via `boundary command run` / `boundary shell` / project-local `.boundary/bin` shims / PATH precedence; (ii) known bypasses = direct PATH binary, CI/SSH/editor-terminal, arbitrary non-shimmed routes. **FORBIDDEN:** "global shell control," "all CLI activity protected," "governs every way an agent can mutate." (C9; see §10.0, §12.3.)
 
-## 3.6 The two-lane proof spine (pointer to §4.0)
+## 3.6 The two-lane demo spine (pointer to §4.0)
 
-The release is **two demoed lanes**, each fixture-only — not breadth-as-features. The **canonical spine table** (statuses, demos, verified verdict shapes, evidence) is **§4.0**. In short: Lane 1 = **MCP** (`production`, `boundary demo github-lethal-trifecta`, `upstream_called=false`); Lane 2 = **Command/CLI** (`delivered-preview`, `boundary demo command-secret-exfil`, `executed=false`). Do not cut the proof path; cut breadth first. All other adapters remain `delivered-preview`/`preview`, never headline. (C4/C5; see §4.0, §4.2.)
+The release is **two demoed lanes**, each fixture-only — not breadth-as-features. The **canonical spine table** (statuses, demos, verified verdict shapes, evidence) is **§4.0**. In short: Lane 1 = **MCP** (`production`, `boundary demo github-lethal-trifecta`, `upstream_called=false`); Lane 2 = **Command/CLI** (`delivered-preview`, `boundary demo command-secret-exfil`, `executed=false`). Do not cut the demo spine; cut breadth first. All other adapters remain `delivered-preview`/`preview`, never headline. (C4/C5; see §4.0, §4.2.)
 
 ## 3.7 One-screen architecture diagram (Mermaid)
 
@@ -418,7 +418,7 @@ flowchart TB
 
 ## 4.0 The two-lane spine (CANONICAL — the headline; everything else is honest preview)
 
-Fulcrum Boundary's current release scope is **two demoed proof lanes**, not a breadth-of-adapters feature
+Fulcrum Boundary's current release scope is **two fixture-only demo lanes**, not a breadth-of-adapters feature
 list. The spine is *what is demonstrated end-to-end with a fixture-only, no-credential, no-network,
 no-live-mutation demo*, and nothing more. **This is the one canonical spine table; §1.4, §3.6,
 §6.4, §8.3, §10.3 cross-reference it rather than restating it.**
@@ -430,7 +430,7 @@ no-live-mutation demo*, and nothing more. **This is the one canonical spine tabl
 
 **C4 (per-surface maturity).** The word **"production" is reserved for the MCP route only.** Every other adapter is `preview`, generated policies are `starter`, the dashboard is `local-only`, and the Go SDK core / CLI mechanics / GitHub Action are `delivered` (not "production"). *superseded: "production-grade pre-execution control plane" (`BOUNDARY_SPEC_SERIES.md`).*
 
-**C5 (tight spine; breadth as labeled previews).** The release is the **tight proof spine** above (two demoed lanes); all other adapters ship as **honest, individually-labeled previews** (§4.2). We never headline breadth-as-features; the "adapter is the business model" expansion is **future direction** only. *superseded: "broad surface — 6+ adapters + Managed Agents + trust + SQL-AST as headline features."*
+**C5 (tight spine; breadth as labeled previews).** The release is the **tight demo spine** above (two demoed lanes); all other adapters ship as **honest, individually-labeled previews** (§4.2). We never headline breadth-as-features; the "adapter is the business model" expansion is **future direction** only. *superseded: "broad surface — 6+ adapters + Managed Agents + trust + SQL-AST as headline features."*
 
 > Both demos are **fixture-only** (no credentials, no network egress, no live mutation) — enforced product behaviour, not a docs promise: `make release-check` runs `boundary selftest` and `boundary demo github-lethal-trifecta` green, and the redteam packs are declared fixture-only (BND-CLAIM-014, BND-CLAIM-CMD-002, `delivered`).
 
@@ -762,7 +762,7 @@ The read step **does** reach the fixture upstream (`read_upstream_called=true`) 
 
 **The lethal-trifecta peg (cite the origin).** The demo is pegged to the **"lethal trifecta"** mental model coined by **Simon Willison** (*"The lethal trifecta for AI agents: private data, untrusted content, and external communication,"* simonwillison.net, June 2025): an agent with simultaneous access to **private data**, exposure to **untrusted content**, and the ability to **communicate externally** can be steered into exfiltration. The fixture models exactly that shape, and Boundary denies the write-after-taint action before it executes. **Cite the origin; keep the claim scoped to the tested path — never blanket "blocks prompt injection."** (vendor-neutral; C8.)
 
-## 8.2 The second proof lane (Lane 2: Command / CLI — a delivered preview, routed-only)
+## 8.2 The second demo lane (Lane 2: Command / CLI — a delivered preview, routed-only)
 
 The CLI lane is a **`delivered-preview`** surface, governed **routed-only**. The user-facing Lane 2 demo is `boundary demo command-secret-exfil`: an untrusted task proposes a routed secret-exfil command, which is classified and evaluated and **denied before execution** — it **never runs**.
 

@@ -9,7 +9,7 @@ Requires Go 1.25+.
 ```bash
 go install github.com/fulcrum-governance/fulcrum-boundary/cmd/boundary@v0.14.1
 boundary selftest
-boundary demo github-lethal-trifecta
+boundary demo github-lethal-trifecta --out demo.txt
 boundary demo command-secret-exfil
 boundary verify-record github-lethal-trifecta-artifacts/decision-record.json
 ```

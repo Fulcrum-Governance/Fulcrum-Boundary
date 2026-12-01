@@ -1,7 +1,7 @@
 # Lane 2: Command Boundary Demo
 
-`boundary demo command-secret-exfil` is Lane 2 of Boundary's two-lane proof
-spine. It exercises Command Boundary, a delivered preview routed-only surface,
+`boundary demo command-secret-exfil` is Lane 2 of Boundary's two fixture-only
+demo lanes. It exercises Command Boundary, a delivered preview routed-only surface,
 by denying a routed secret-exfiltration command before execution.
 
 Command Boundary governs project-local command paths only when those commands

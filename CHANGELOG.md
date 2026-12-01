@@ -16,6 +16,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   `boundary serve`, the agent's next routed action, a request queued before
   the revoke, and a retry of an earlier allowed call are each denied and are
   not forwarded. A failed or racing reload returns `check_indeterminate`.
+  On `boundary serve` the agent ID is the caller-declared
+  `X-Governance-Agent-ID` header and is not authenticated, so revocation is
+  a stop control for identified routes, not identity binding (#293).
   Routed actions only. (`internal/boundarycli/revoke_test.go`.)
 - **Hook and Secure GitHub revoke (FUL-772, implemented, tested).**
   `boundary hook pretooluse --policies DIR` (or `BOUNDARY_HOOK_POLICY_DIR`)
