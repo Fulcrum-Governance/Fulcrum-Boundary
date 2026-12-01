@@ -11,7 +11,7 @@ them. Highlights:
   through it. Direct shell, editor, CI, SSH, or API access to the same tool is a
   bypass unless deployment topology removes that path; closing it is a
   deployment-topology job, confirmed with the route-conformance checklist.
-- **Fixture-only demos.** The two proof lanes run against synthetic fixtures with
+- **Fixture-only demos.** The two demo lanes run against synthetic fixtures with
   no credentials, no network calls, and no live mutation. They demonstrate the
   deny-before-execution decision; they do not prove every deployment route is
   protected.

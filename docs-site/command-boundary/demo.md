@@ -1,7 +1,7 @@
 # Command Boundary Demo
 
 `boundary demo command-secret-exfil` is the user-facing Lane 2 demo in
-Boundary's two-lane proof spine. It exercises Command Boundary, a delivered
+Boundary's two fixture-only demo lanes. It exercises Command Boundary, a delivered
 preview routed-only surface, by denying a routed secret-exfiltration command
 before execution.
 

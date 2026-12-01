@@ -2,17 +2,19 @@
 
 Fulcrum Boundary is the action boundary for routed agent tools. This roadmap is
 organized around one developer-facing question: **how far can you trust the
-record a verdict leaves behind?** Each phase moves the proof lanes from "a
-decision happened" toward "you can locate, read, explain, and re-run that
-decision yourself" — without changing what Boundary actually governs.
+record a verdict leaves behind?** Each phase moves the fixture demos and
+record-trust path from "a decision happened" toward "you can locate, read,
+explain, and re-run that decision yourself" — without changing what Boundary
+actually governs.
 
 Three rules govern this page:
 
-- **Published release means `v0.13.0`.** The baseline below, all of Phase 0A,
-  and Phase 1 (`boundary test`) are released in `v0.9.0` and exercised by tests
-  and the two proof-lane demos. The published `v0.13.0` release includes the
-  Phase 0A commands, route-context record fields, the policy-as-code test
-  runner, and the Claude Code hook lane below.
+- **Current published release is `v0.14.1`.** The baseline below, Phase 0A,
+  Phase 1 (`boundary test`), and the Claude Code hook lane shipped in earlier
+  releases and remain in `v0.14.1`. They are exercised by tests and the two
+  fixture-only demo lanes. The `v0.15.0` candidate on main adds live policy
+  reload and `boundary revoke` (FUL-771, FUL-772). It is not published until
+  the tag exists.
 - **History stays history.** `v0.8.0` remains the Phase 0A record-trust tag:
   `DecisionRecordV2`, `boundary explain`, `boundary replay`, and record-location
   UX. It does not include `boundary test`.
@@ -28,7 +30,7 @@ anything on this roadmap, and no roadmap item adds a new governed action surface
 
 ---
 
-## Baseline (shipped — current release)
+## Baseline (shipped — current published release: `v0.14.1`)
 
 These are the verdict-and-record capabilities you can rely on today. They are
 local-first, fixture-safe, and require no account, no cloud, and no live calls.
@@ -39,9 +41,9 @@ local-first, fixture-safe, and require no account, no cloud, and no live calls.
 | `boundary verify-record` | Recomputes the stable request, policy-bundle, and decision hashes on a receipt-grade record so an after-the-fact alteration is detectable by recomputation, but only while the stored hash is kept beyond the editor's reach. Walkthrough: [`docs/RECEIPTS.md`](RECEIPTS.md). |
 | `boundary doctor` | Renders local routed-surface diagnostics and bypass caveats, including a `--json` form, without network calls. Reference: [`docs/DOCTOR.md`](DOCTOR.md). |
 | `boundary evidence bundle` / `boundary evidence verify` | Packages local release artifacts with a manifest and SHA-256 hashes, then re-checks a bundle for manifest shape, artifact existence, and hash integrity. Reference: [`docs/EVIDENCE_BUNDLE.md`](EVIDENCE_BUNDLE.md). |
-| Two proof-lane demos | `boundary demo github-lethal-trifecta` (MCP, the first production route) and `boundary demo command-secret-exfil` (Command Boundary, delivered preview). Each denies a dangerous action and emits a hash-verifiable decision record. |
+| Two fixture-only demo lanes (tested) | `boundary demo github-lethal-trifecta` (MCP, the first production route) and `boundary demo command-secret-exfil` (Command Boundary, delivered preview). Each denies a dangerous action and emits a hash-verifiable decision record. |
 
-The two proof lanes today produce these verified shapes:
+The two demo lanes today produce these verified shapes:
 
 | Lane | Demo | Denied action | Verified shape |
 | --- | --- | --- | --- |
@@ -77,6 +79,19 @@ wired to intercept — an un-wired tool, an MCP tool, a tool a subprocess runs o
 its own, and shell use outside Claude Code are bypasses. Ledger entries:
 `BND-CLAIM-HOOK-001`, `BND-CLAIM-HOOK-002`, `BND-CLAIM-HOOK-003`, and
 `BND-CLAIM-CMD-003`.
+
+---
+
+## Shipped on main — v0.15.0 candidate (FUL-771, FUL-772)
+
+> **On `main`, not yet tagged.** This is the current candidate for `v0.15.0`.
+> The published release remains `v0.14.1` until a `v0.15.0` tag is published.
+
+| Capability | What it does on main |
+| --- | --- |
+| Live policy reload | `boundary serve` re-hashes its policy directory before every evaluation and reloads it when the contents change. A failed or racing reload returns `check_indeterminate` and does not forward the call. Routed actions only. |
+| `boundary revoke` / `--lift` | Writes an agent-scoped deny rule (`revoked:<id>`) into the policy directory so the agent's next routed action is denied. It does not undo actions that already ran. On `boundary serve`, the agent ID is the caller-declared request header, not an authenticated identity; a missing ID returns `check_indeterminate` by default. |
+| Hook and Secure GitHub revoke | `boundary hook pretooluse --policies DIR` and `boundary mcp secure-github --policies DIR` load the same directory on every routed call. Both remain preview. |
 
 ---
 
@@ -130,9 +145,9 @@ fixture-safe reproduction step. It reproduces the *decision*, not the absence of
 upstream side effects. `boundary replay` is a released command (reference:
 [`docs/CLI_REFERENCE.md`](CLI_REFERENCE.md) §11), included in the published `v0.13.0` release.
 
-### Both proof-lane records are first-class
+### Both demo-lane records are first-class
 
-The records from both proof-lane demos are easy to locate, verify, explain, and
+The records from both fixture-only demo lanes are easy to locate, verify, explain, and
 replay end-to-end — so the github-lethal-trifecta and command-secret-exfil
 records are a worked example of the full find → verify → explain → replay loop
 ([`docs/examples/README.md`](examples/README.md)).
@@ -172,7 +187,7 @@ hierarchy:
 - **Redacted report output**, so a developer can share a `doctor` report for
   help without leaking local environment detail; the report does not include
   secrets or the raw local project path.
-- **Visual hierarchy for the README and demo surfaces**, so the two proof lanes
+- **Visual hierarchy for the README and demo surfaces**, so the two demo lanes
   and the record they leave read clearly on first impression.
 
 Phase 0B adds diagnostics and presentation only. It does **not** add a new

@@ -106,7 +106,7 @@ nothing is mutated.
 
 ## Regenerate the record from the fixture-safe demos
 
-Both proof-lane demos print a uniform record-location pair and write their
+Both demo-lane demos print a uniform record-location pair and write their
 record file under `--out`, so the find -> verify step is copy-paste. Every
 record-emitting command prints `decision record id: rec_...` and, when a file is
 written, `decision record path: <path>` — the path is exactly the file
@@ -135,7 +135,7 @@ log:` and may hold additional records.
 
 ### Lane 2 — command-secret-exfil
 
-The Command Boundary proof lane lands its single decision record under the same
+The Command Boundary demo lane lands its single decision record under the same
 `--out` convention, at a predictable `command-secret-exfil-artifacts` sibling:
 
 ```bash

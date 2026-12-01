@@ -149,7 +149,7 @@ upstream. For `tools/list`, Boundary forwards the request and then removes tools
 that would be denied for the current identity.
 
 The success signal you are looking for on a denial is the adapter reporting that
-the upstream was never called. For the fixture-only MCP proof lane you can run
+the upstream was never called. For the fixture-only MCP demo lane you can run
 this with no gateway, credentials, or network:
 
 ```bash
@@ -177,7 +177,7 @@ When a demo or evidence step writes a record, it prints a
 `decision record path:` line. Verify that record's integrity locally:
 
 ```bash
-boundary verify-record demo-artifacts/decision-record.json
+boundary verify-record github-lethal-trifecta-artifacts/decision-record.json
 ```
 
 `boundary verify-record` recomputes the record's stable SHA-256 hashes (request,

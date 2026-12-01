@@ -12,6 +12,7 @@ type languageRule struct {
 	terms        []string
 	headlineOnly bool
 	allowLine    func(string) bool
+	skipPath     func(string) bool
 }
 
 func TestPublicLanguageLint(t *testing.T) {
@@ -30,6 +31,9 @@ func TestPublicLanguageLint(t *testing.T) {
 			trimmed := strings.TrimSpace(line)
 			lower := strings.ToLower(trimmed)
 			for _, rule := range publicLanguageRules() {
+				if rule.skipPath != nil && rule.skipPath(rel) {
+					continue
+				}
 				if rule.headlineOnly && !strings.HasPrefix(trimmed, "#") {
 					continue
 				}
@@ -110,6 +114,24 @@ func languageLintPaths(t *testing.T, repoRoot string) []string {
 
 func publicLanguageRules() []languageRule {
 	return []languageRule{
+		{
+			// "proof" is reserved for proved claims. Public copy uses
+			// fixture-only demo lanes. Historical changelog and release
+			// notes, and internal docs, may keep the old noun.
+			name:  "proof-lane relabel",
+			terms: []string{"proof lane", "proof-lane", "proof spine"},
+			// The locked C5 row keeps a one-line history of the v0.15.0
+			// rename; that citation is the only allowed public use.
+			allowLine: func(line string) bool {
+				return strings.Contains(line, `wording updated v0.15.0 from "proof lanes"`)
+			},
+			skipPath: func(rel string) bool {
+				if rel == "CHANGELOG.md" {
+					return true
+				}
+				return strings.HasPrefix(rel, "docs/releases/") || strings.HasPrefix(rel, "docs/internal/")
+			},
+		},
 		{
 			name:         "generic platform lead",
 			terms:        []string{"AI governance platform"},

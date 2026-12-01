@@ -21,8 +21,8 @@
 </p>
 
 <p align="center">
-  <a href="#60-second-quickstart">Claude Code hook</a> ·
-  <a href="#first-run-in-one-minute">Install Boundary</a> ·
+  <a href="#first-run">Install Boundary</a> ·
+  <a href="#alternative-claude-code-hook">Claude Code hook</a> ·
   <a href="#see-boundary-stop-the-action">Run the MCP demo</a> ·
   <a href="./docs/GOVERN_MCP_SERVER.md">Govern an MCP server</a> ·
   <a href="https://fulcrum-governance.github.io/Fulcrum-Boundary/">Docs</a> ·
@@ -42,10 +42,61 @@ only as text inside a JSON payload, never a real shell call. If the GIF above
 has not rendered, that is exactly what it shows: a deny before execution, then
 a receipt verified after.*
 
-## 60-second quickstart
+## First run
+
+Install the published CLI, reproduce a denial, and verify the record it
+leaves. This path works from an install. It does not need a checkout.
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/Fulcrum-Governance/Fulcrum-Boundary/main/scripts/install-claude-code.sh | sh
+brew install fulcrum-governance/tap/boundary
+boundary selftest
+boundary demo github-lethal-trifecta --out demo.txt
+boundary verify-record github-lethal-trifecta-artifacts/decision-record.json
+```
+
+The demo is fixture-only: no credentials, network calls, or live mutations. It
+denies a routed GitHub write-after-taint action before upstream execution and
+writes a decision record that `verify-record` recomputes independently.
+
+On Linux or Windows, use a [release archive](./docs/INSTALL.md) (SHA256SUMS is
+published, and the release files carry GitHub build-provenance attestations) or
+the published `v0.14.1` container image:
+
+```bash
+docker run --rm ghcr.io/fulcrum-governance/boundary:v0.14.1 selftest
+```
+
+To inspect the MCP servers your agents can already reach without modifying
+configuration:
+
+```bash
+boundary init --dry-run
+```
+
+The Homebrew cask, container image, and `_static-nocgo` archives are static
+builds. Their Postgres AST classifier is unavailable, so routed SQL classifies
+as `UNKNOWN` and the Postgres guard denies it fail-closed. Use a `_cgo` archive
+or build from source for the full classifier. See the [install guide](./docs/INSTALL.md)
+for platform commands, checksums, SBOMs, and provenance evidence. Checksums
+establish integrity of the download; they do not establish who built it.
+`SHA256SUMS` and the release archives carry GitHub build-provenance
+attestations that identify the workflow that built them; check one with
+`gh attestation verify FILE --repo Fulcrum-Governance/Fulcrum-Boundary`.
+`SHA256SUMS-cgo` carries no attestation, and the install script verifies the
+checksum only. No detached signature files are published.
+
+## Alternative: Claude Code hook
+
+Download the installer pinned to the `v0.15.0` tag, check it, then run it.
+Do not pipe `main` to `sh`. The tag is part of this candidate; the command
+below 404s until `v0.15.0` is published.
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/Fulcrum-Governance/Fulcrum-Boundary/v0.15.0/scripts/install-claude-code.sh -o install-claude-code.sh
+# When the tag exists, check the file against the release SHA256SUMS (the
+# script is listed there) and, from the downloaded file:
+#   gh attestation verify install-claude-code.sh --repo Fulcrum-Governance/Fulcrum-Boundary
+sh install-claude-code.sh
 ```
 
 Then, inside Claude Code:
@@ -55,9 +106,12 @@ Then, inside Claude Code:
 /plugin install boundary@boundary-plugins
 ```
 
+Restart Claude Code, then run `/boundary:drill`. The drill writes a decision
+record; verify it with `boundary verify-record` on the path the drill prints.
+
 > **Availability.** The hook first shipped in `v0.13.0` and remains included in
 > the published `v0.14.1` release: the
-> one-line installer's default mode fetches the latest published release
+> installer's default mode fetches the latest published release
 > binary, which now includes `boundary hook`. The public
 > [`boundary-plugins`](https://github.com/Fulcrum-Governance/boundary-plugins)
 > repository publishes the two-file marketplace package pinned to `v0.14.1`.
@@ -73,9 +127,7 @@ Then, inside Claude Code:
 > routed through the configured hook, and direct or bypass routes remain
 > outside it.
 
-Restart Claude Code, then run `/boundary:drill`.
-
-## What just happened
+## What the hook drill just did
 
 - **Decided before execution.** Claude Code's `PreToolUse` hook handed the
   tool call to `boundary hook pretooluse` before the tool ran; a `deny` means
@@ -119,48 +171,6 @@ The Claude Code hook above routes Bash and Edit/Write tool calls into
 Boundary's existing Command Boundary and Edit Boundary preview classifiers —
 it adds no new governed action surface. The rest of this README covers the
 project those classifiers, and the production MCP route, belong to.
-
-## First run in one minute
-
-Install the macOS Homebrew cask, run the self-test, and reproduce a denial:
-
-```bash
-brew install fulcrum-governance/tap/boundary
-boundary selftest
-boundary demo github-lethal-trifecta --out demo.txt
-boundary verify-record github-lethal-trifecta-artifacts/decision-record.json
-```
-
-The demo is fixture-only: no credentials, network calls, or live mutations. It
-denies a routed GitHub write-after-taint action before upstream execution and
-writes a decision record that `verify-record` recomputes independently.
-
-On Linux or Windows, use a [release archive](./docs/INSTALL.md) (SHA256SUMS is
-published, and the release files carry GitHub build-provenance attestations) or
-the published `v0.14.1` container image:
-
-```bash
-docker run --rm ghcr.io/fulcrum-governance/boundary:v0.14.1 selftest
-```
-
-To inspect the MCP servers your agents can already reach without modifying
-configuration:
-
-```bash
-boundary init --dry-run
-```
-
-The Homebrew cask, container image, and `_static-nocgo` archives are static
-builds. Their Postgres AST classifier is unavailable, so routed SQL classifies
-as `UNKNOWN` and the Postgres guard denies it fail-closed. Use a `_cgo` archive
-or build from source for the full classifier. See the [install guide](./docs/INSTALL.md)
-for platform commands, checksums, SBOMs, and provenance evidence. Checksums
-establish integrity of the download; they do not establish who built it.
-`SHA256SUMS` and the release archives carry GitHub build-provenance
-attestations that identify the workflow that built them; check one with
-`gh attestation verify FILE --repo Fulcrum-Governance/Fulcrum-Boundary`.
-`SHA256SUMS-cgo` carries no attestation, and the install script verifies the
-checksum only. No detached signature files are published.
 
 ## See Boundary stop the action
 
@@ -230,7 +240,12 @@ boundary verify-record github-lethal-trifecta-artifacts/decision-record.json
 
 Independent verifiers ship in [Python](./verifiers/python/),
 [TypeScript](./verifiers/typescript/), and [Rust](./verifiers/rust/), pinned to
-the Go implementation by committed conformance vectors. Optional Ed25519
+the Go implementation on the committed conformance corpus. Outside that
+corpus they are not equally strict: for null and wrong-typed known fields,
+the Go verifier rejects the record, while the Python, TypeScript, and Rust
+verifiers accept it if the decision hash was recomputed over the altered
+record and report `hash-mismatch` if it was not. See the known-divergences
+list in [`docs/VERIFIER_PARITY.md`](./docs/VERIFIER_PARITY.md) (FUL-655). Optional Ed25519
 signing is off by default and adds authorship for operators who manage keys.
 
 A recomputing hash detects changes to covered record fields. It does not prove
@@ -240,12 +255,13 @@ self-reports, not independently corroborated fields of the decision hash. See
 [Receipts](./docs/RECEIPTS.md), [Signing](./docs/SIGNING.md), and
 [Limitations](./LIMITATIONS.md).
 
-## Two proof lanes
+## Two demo lanes (tested, fixture-only)
 
 The release has two fixture-only demonstration lanes. Each denies a dangerous
 action pattern before it runs and emits a hash-verifiable decision record.
+These are tested demos, not proofs.
 
-![Two equal-weight proof lanes: MCP denies a write-after-taint GitHub action before upstream; Command Boundary denies a routed secret-exfiltration command before execution.](./docs/assets/two-lane-proof.svg)
+![Two equal-weight fixture-only demo lanes: MCP denies a write-after-taint GitHub action before upstream; Command Boundary denies a routed secret-exfiltration command before execution.](./docs/assets/two-lane-proof.svg)
 
 | Lane | Status | Demo | Verified shape |
 |---|---|---|---|
@@ -286,7 +302,7 @@ above first shipped in `v0.13.0` and remains included; see the
 | Surface | Status | Limit |
 |---|---|---|
 | MCP adapter | Production | Governs MCP routes forced through Boundary. |
-| Secure GitHub | Preview | Fixture proof and opt-in conformance do not close deployment bypasses. |
+| Secure GitHub | Preview | Fixture demo and opt-in conformance do not close deployment bypasses. |
 | Command Boundary | Delivered preview | Routed command paths only. |
 | Edit Boundary | Delivered preview | Routed edit envelopes only. |
 | Policy-as-code testing | Local-only | `boundary test` checks routed request fixtures against local policy bundles. |
@@ -365,10 +381,13 @@ security reports follow [SECURITY.md](./SECURITY.md).
 
 Boundary is the open action boundary in the Fulcrum repo family. The hosted operator surfaces, the trust-modeling work and the Lean proof work are private during build. The Lean sources Boundary cites are copied into `docs/proofs/`.
 
-Boundary's runtime behavior corresponds by design to a machine-checked equilibrium analysis
-in Lean 4 theorems (reference copy in `docs/proofs/`, from Fulcrum-Proofs at `30e40ff`). That analysis is a design
-constraint, not a runtime certificate. Boundary itself does not emit `proved`
-decisions. See [Proof Boundary](./docs/PROOF_BOUNDARY.md).
+Hypothesis: Boundary's trust and budget design is intended to correspond
+to equilibrium results stated as Lean 4 theorems. The theorem statements
+are copied into `docs/proofs/` from a private repository; this repository
+does not build or check them, so they are not evidence here. That analysis
+is a design constraint, not a runtime certificate. Boundary itself does
+not emit `proved` decisions. See
+[Proof Boundary](./docs/PROOF_BOUNDARY.md).
 
 ## Project
 

@@ -1,7 +1,7 @@
 # Boundary v0.9.0 Launch README
 
 This launch surface is for the Fulcrum Boundary developer-trust release train.
-It keeps the Firewall + Secure GitHub MCP proof lane, carries forward the
+It keeps the Firewall + Secure GitHub MCP demo lane, carries forward the
 Phase 0A record-trust loop, and adds the Phase 1 `boundary test`
 policy-as-code lane. It is designed to be run locally from a clean checkout.
 

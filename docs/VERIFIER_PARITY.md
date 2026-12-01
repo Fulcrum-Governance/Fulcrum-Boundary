@@ -140,7 +140,8 @@ beyond the corpus is intent, not a proven property. Known divergent inputs:
   typed struct, so a declared member carrying the wrong JSON type (for
   example `"trust_score": "high"`) is rejected at ingest there, while the
   standalone verifiers hash whatever the file contains and typically land
-  on `hash-mismatch`. Tracked under FUL-655.
+  on `hash-mismatch`. If the decision hash is recomputed over the altered
+  record, the standalone verifiers accept it. Tracked under FUL-655.
 - **Finite-but-unrepresentable integers.** An integer literal that fits a
   float64 but not the RFC 8785 integer domain (for example
   `9007199254740993`) parses on the Go, TypeScript, and Rust verifiers —
