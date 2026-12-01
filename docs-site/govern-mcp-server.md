@@ -32,6 +32,12 @@ boundary verify-record demo-artifacts/decision-record.json
 boundary uninstall --receipt .boundary/firewall/install-receipts/<receipt>.json
 ```
 
+Each client must send an `X-Governance-Agent-ID: <agent-id>` request header
+(set it in the client's MCP server `headers` config). From v0.15.0 a request
+without it returns `check_indeterminate` and is not forwarded. The header is
+not authenticated. `--allow-missing-agent-id` restores the old behavior and
+prints a warning.
+
 Expected denial signal (fixture MCP lane):
 
 ```text

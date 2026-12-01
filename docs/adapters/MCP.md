@@ -40,6 +40,12 @@ The legacy Postgres demo path is still available when `--upstream` is a Postgres
 DSN. That path powers `make demo`; the production MCP proxy path is selected by
 an HTTP(S) upstream URL.
 
+Each client must send an `X-Governance-Agent-ID: <agent-id>` request header
+(set it in the client's MCP server `headers` config). From v0.15.0 a request
+without it returns `check_indeterminate` and is not forwarded. The header is
+not authenticated. `--allow-missing-agent-id` restores the old behavior and
+prints a warning.
+
 ## Policy Shape
 
 Static policy rules match the MCP tool name. A denied `tools/call` returns a
