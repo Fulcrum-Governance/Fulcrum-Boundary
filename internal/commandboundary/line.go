@@ -268,15 +268,20 @@ func (d *lineDecomposer) decomposeSimple(command simpleCommand, depth int, origi
 	for _, subshell := range command.subshells {
 		d.decompose(subshell, depth+1, SegmentOriginSubshell)
 	}
-	if argv := commandWords(command.words); len(argv) > 0 {
-		// `NAME=value cmd` changes cmd's environment, which can make a read-only
-		// command load or run something else (LD_PRELOAD, RIPGREP_CONFIG_PATH,
-		// GIT_SSH_COMMAND), so it never rides the command's own allow.
-		for _, word := range command.words[:len(command.words)-len(argv)] {
-			if isAssignmentWord(word) && !benignEnvName(word) {
-				d.appendEnvSegment(word, depth, origin)
-			}
+	argv := commandWords(command.words)
+	assignments := command.words
+	if len(argv) > 0 {
+		assignments = command.words[:len(command.words)-len(argv)]
+	}
+	// A `NAME=value` prefix, or a bare `NAME=value;` statement, changes the
+	// environment of later commands on the line (LD_PRELOAD, PATH,
+	// GIT_SSH_COMMAND). It never rides a later command's allow.
+	for _, word := range assignments {
+		if isAssignmentWord(word) && !benignEnvName(word) {
+			d.appendEnvSegment(word, depth, origin)
 		}
+	}
+	if len(argv) > 0 {
 		d.classifyArgv(argv, depth, origin, command.piped)
 	}
 	// The writes come last but are not conditional on there being a command: a
