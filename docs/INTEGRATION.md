@@ -7,11 +7,10 @@ Boundary runs in two modes:
 
 ## Interface Contracts
 
-The shared seams are defined in `governance/providers.go`.
+The shared seams are defined in `governance/providers.go`. Policies are not a seam: `boundary serve` loads them from its policy directory in both modes.
 
 | Contract | Standalone implementation | Kernel implementation |
 |---|---|---|
-| `PolicyProvider` | `governance/standalone.FilePolicyProvider` | `governance/kernel.RedisPolicyProvider` |
 | `TrustChecker` / `TrustBackend` | `governance.StandaloneTrustBackend` | `governance.RedisTrustBackend` |
 | `CostPredictor` | `governance/standalone.StaticCostPredictor` | `governance/kernel.StaticCostPredictor` until the Oracle bridge is wired |
 | `BudgetEnforcer` | `governance/standalone.InMemoryBudgetEnforcer` | `governance/kernel.HTTPBudgetEnforcer` |
@@ -52,7 +51,10 @@ kernel:
     subject: fulcrum.envelope
 security:
   require_agent_id: true
+  dry_run: false
 ```
+
+`security.dry_run: true` (or `boundary serve --dry-run`) lets every deny and `check_indeterminate` proceed. The audit line keeps the real verdict and adds `"dry_run": true`. The MCP response carries `_meta.governance.dry_run: true` and an `X-Governance-Dry-Run: true` header, which is also set on a batch response containing such a call. These calls do not change the agent's trust. `escalate` and `require_approval` still hold the call in this mode, because they route to approval rather than deny.
 
 The schema shape is recorded in `config/schema.v1.yaml`.
 

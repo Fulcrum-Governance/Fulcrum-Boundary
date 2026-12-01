@@ -56,15 +56,14 @@ Then, inside Claude Code:
 ```
 
 > **Availability.** The hook first shipped in `v0.13.0` and remains included in
-> the current `v0.13.1` release: the
+> the published `v0.14.1` release: the
 > one-line installer's default mode fetches the latest published release
 > binary, which now includes `boundary hook`. The public
 > [`boundary-plugins`](https://github.com/Fulcrum-Governance/boundary-plugins)
-> repository publishes the exact two-file marketplace package retained in
-> this repository. On 2026-09-02, Claude Code `2.1.258` added that public
-> repository, installed `boundary@boundary-plugins` `v0.13.1`, resolved the
-> plugin to release commit
-> `8a5762888be8404f8a4a0e64a2ad6206667b71b6`, and validated the installed
+> repository publishes the two-file marketplace package pinned to `v0.14.1`.
+> On 2026-11-05, Claude Code `2.1.318` added that public repository, installed
+> `boundary@boundary-plugins` `v0.14.1`, resolved the plugin to release commit
+> `487082d7c39bb8a81f19e758ee5c853321c5e1e3`, and validated the installed
 > manifest. A checkout remains an alternative: `git clone` this repo, then
 > `sh scripts/install-claude-code.sh --plugin-drop`. Either installation is
 > personal — see
@@ -111,7 +110,7 @@ Restart Claude Code, then run `/boundary:drill`.
 Full detail: [`docs/integrations/CLAUDE_CODE_HOOK.md`](./docs/integrations/CLAUDE_CODE_HOOK.md)
 (honest scope and limitations) and [`LIMITATIONS.md`](./LIMITATIONS.md)
 (repo-wide). The Claude Code hook landed on `main` after the `v0.12.0` tag and
-first shipped in `v0.13.0` and remains included in `v0.13.1` — see the Claude Code hook lane
+first shipped in `v0.13.0` and remains included in `v0.14.1` — see the Claude Code hook lane
 section of the [Boundary Roadmap](./docs/BOUNDARY_ROADMAP.md).
 
 ## The wider Boundary project
@@ -138,10 +137,10 @@ writes a decision record that `verify-record` recomputes independently.
 
 On Linux or Windows, use a [release archive](./docs/INSTALL.md) (SHA256SUMS is
 published, and the release files carry GitHub build-provenance attestations) or
-the published `v0.13.1` container image:
+the published `v0.14.1` container image:
 
 ```bash
-docker run --rm ghcr.io/fulcrum-governance/boundary:v0.13.1 selftest
+docker run --rm ghcr.io/fulcrum-governance/boundary:v0.14.1 selftest
 ```
 
 To inspect the MCP servers your agents can already reach without modifying
@@ -206,8 +205,8 @@ includes Claude Desktop, Claude Code, Cursor, and VS Code.
 flowchart LR
   A[Agent intent] --> B[Proposed action]
   B --> C{Boundary}
-  C -->|allow| D[Execute routed action]
-  C -->|deny / warn / escalate / require approval| E[No execution or approval path]
+  C -->|allow / warn| D[Execute routed action]
+  C -->|deny / escalate / require approval| E[No execution or approval path]
   C --> F[Decision record]
 ```
 
@@ -280,7 +279,7 @@ The repository's claims and controlled language are mechanically checked by
 
 ## Current release truth
 
-This table describes the published `v0.13.1` release. The Claude Code hook
+This table describes the published `v0.14.1` release. The Claude Code hook
 above first shipped in `v0.13.0` and remains included; see the
 [Boundary Roadmap](./docs/BOUNDARY_ROADMAP.md).
 
@@ -295,7 +294,7 @@ above first shipped in `v0.13.0` and remains included; see the
 | Dashboard | Local artifact visibility | Not hosted monitoring. |
 | Witnessed-log verifier | Delivered, air-gapped | Checks bundle integrity and cosignatures against supplied keys; it does not establish independent witness operation. |
 
-Current published release: **v0.13.1**. See the [release notes](https://github.com/Fulcrum-Governance/Fulcrum-Boundary/releases/tag/v0.13.1),
+Current published release: **v0.14.1**. See the [release notes](https://github.com/Fulcrum-Governance/Fulcrum-Boundary/releases/tag/v0.14.1),
 [changelog](./CHANGELOG.md), and [public release-truth record](./docs/RELEASE_TRUTH_PUBLIC.md).
 
 ## Adapter readiness
@@ -309,12 +308,12 @@ against the [Adapter Readiness Matrix](./docs/ADAPTER_READINESS_MATRIX.md).
 
 ### Preview
 
-- `adapters/a2a`: A2A lifecycle adapter with deployment bypass proof still required.
+- `adapters/a2a`: A2A lifecycle adapter with deployment bypass evidence still required.
 - `adapters/cli`: CLI wrapper path with sole-execution-path evidence still required.
-- `adapters/codeexec`: Code execution adapter with named sandbox and bypass proof still required.
+- `adapters/codeexec`: Code execution adapter with named sandbox and bypass evidence still required.
 - `adapters/grpc`: gRPC adapter with deployment and streaming evidence still required.
 - `adapters/managedagents`: Managed Agents lifecycle surface pending live upstream conformance.
-- `adapters/securegithub`: Secure GitHub preview pending deployment bypass proof.
+- `adapters/securegithub`: Secure GitHub preview pending deployment bypass evidence.
 - `adapters/webhook`: Webhook adapter with downstream sole-action-path evidence still required.
 
 ## Documentation
@@ -342,10 +341,10 @@ Requires Go 1.25+. The default source build links the full Postgres classifier
 through cgo and requires a C toolchain:
 
 ```bash
-go install github.com/fulcrum-governance/fulcrum-boundary/cmd/boundary@v0.13.1
+go install github.com/fulcrum-governance/fulcrum-boundary/cmd/boundary@v0.14.1
 ```
 
-`v0.13.1` is the current public release. The root and nested-module tags both
+`v0.14.1` is the current public release. The root and nested-module tags both
 resolve to the same release commit; see the release-truth record.
 
 Before submitting a change:
@@ -364,13 +363,10 @@ security reports follow [SECURITY.md](./SECURITY.md).
 
 ## Part of the Fulcrum architecture
 
-Boundary is the open action boundary in the Fulcrum repo family. The hosted
-operator surfaces remain private during build; [`fulcrum-trust`](https://github.com/Fulcrum-Governance/fulcrum-trust)
-supplies public trust-modeling work, and [Fulcrum-Proofs](https://github.com/Fulcrum-Governance/Fulcrum-Proofs)
-holds the Lean proof work used through documented correspondence.
+Boundary is the open action boundary in the Fulcrum repo family. The hosted operator surfaces, the trust-modeling work and the Lean proof work are private during build. The Lean sources Boundary cites are copied into `docs/proofs/`.
 
 Boundary's runtime behavior corresponds by design to a machine-checked equilibrium analysis
-upstream in Fulcrum-Proofs. That analysis is a design
+in Lean 4 theorems (reference copy in `docs/proofs/`, from Fulcrum-Proofs at `30e40ff`). That analysis is a design
 constraint, not a runtime certificate. Boundary itself does not emit `proved`
 decisions. See [Proof Boundary](./docs/PROOF_BOUNDARY.md).
 
@@ -387,7 +383,4 @@ decisions. See [Proof Boundary](./docs/PROOF_BOUNDARY.md).
 
 ---
 
-Boundary is the open edge of Fulcrum. Join the waitlist for the hosted
-operator surfaces at [fulcrumlayer.io](https://fulcrumlayer.io); the trust
-modeling behind Boundary's Stage-1 trust checks is public in
-[`fulcrum-trust`](https://github.com/Fulcrum-Governance/fulcrum-trust).
+Boundary is the open edge of Fulcrum. Join the waitlist for the hosted operator surfaces at [fulcrumlayer.io](https://fulcrumlayer.io).

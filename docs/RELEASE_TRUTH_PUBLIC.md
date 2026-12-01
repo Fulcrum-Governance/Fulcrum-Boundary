@@ -1,14 +1,258 @@
 # Final Public Release Truth
 
-Date: 2026-09-02
+Date: 2026-11-05
 
 Branch: `main`
 
-Current release: `v0.13.1`
+Current release: `v0.14.1`
 
-Current release date: `2026-09-02`
+Current release date: `2026-11-05`
 
-Published release: `v0.13.1`
+Published release: `v0.14.1`
+
+## Published v0.14.1 release
+
+The annotated root tag object `2c8a7218194c8ba5459e7615eca8d5cdfe31fed6`
+(`refs/tags/v0.14.1`) and annotated nested-module tag object
+`1b91d1fc814f7cb28ff773a780966aa58125b23b`
+(`refs/tags/verify-witnessed/v0.14.1`) both peel to the approved release commit
+`487082d7c39bb8a81f19e758ee5c853321c5e1e3`. Both tags are annotated and
+unsigned. The release commit is the `main` commit created when pull request
+#283 was rebase-merged; its tree is identical to the CI-green pull request head
+`1a4bab6`, and the `main` CI run on `487082d` succeeded.
+
+The [GitHub release](https://github.com/Fulcrum-Governance/Fulcrum-Boundary/releases/tag/v0.14.1)
+is published (not draft or prerelease) with 23 assets: six static archives,
+six static SPDX SBOMs, four native-cgo archives, four native-cgo SPDX SBOMs,
+`SHA256SUMS`, `SHA256SUMS-cgo`, and the fixture-safe
+`boundary-evidence.tar.gz`. It was published at `2026-11-05T04:35:03Z` by
+[release workflow run 41968113510](https://github.com/Fulcrum-Governance/Fulcrum-Boundary/actions/runs/41968113510),
+which concluded successfully. `SHA256SUMS` lists the twelve static archive and
+static SPDX SBOM files.
+
+`ghcr.io/fulcrum-governance/boundary:v0.14.1` and `:latest` resolve to the same
+multi-architecture index,
+`sha256:1dbeba5d4ca8281bf5002b68406d240fbad65ddb298778c3c5f58da49e215b80`.
+The Homebrew cask advanced to tap commit
+`cb50c6ef981278a639c9dcc9f72450abb04e1781` (`Casks/boundary.rb`, version
+0.14.1). Its four SHA-256 values equal the corresponding `SHA256SUMS` entries:
+`darwin_arm64` `abd115b464a417b61c460d5ec541c5c925125bf258a6e625c4d6344ee4c8d9ab`,
+`darwin_amd64` `312d7d7996527dcd73bb93ea50b5bdeb08da720d8c98c9d32ef2a03cde31e37a`,
+`linux_arm64` `7f6bf937985065ab674044cc0980c6496d545ef192ad17234b3de9f26b86e203`,
+and `linux_amd64` `d24252a2f431b085ee801758dd87326321e00aa218e40f7c0f81f889debb643c`.
+
+The published Go modules resolve through their actual tag refs. The root module
+`github.com/fulcrum-governance/fulcrum-boundary@v0.14.1` resolves through
+`refs/tags/v0.14.1` with module sum
+`h1:8VXInMPrGVIk7YvTPuFdKDOPIXvsUxp+zigYqfuBTcg=` and `go.mod` sum
+`h1:pkdRNhiKdrKA9MraIEzhPpXduUoDyQKw5xXMmN8RrbE=`. The exact case-sensitive
+nested module
+`github.com/Fulcrum-Governance/Fulcrum-Boundary/verify-witnessed@v0.14.1`
+resolves through `refs/tags/verify-witnessed/v0.14.1` with module sum
+`h1:yNrbrIvNm9kC8EzebmMZhjeWu81aO2K4zkJuGWxfphc=` and `go.mod` sum
+`h1:HmZ/KHzVXI/EJ3Z3z2W95AIoBmO9DTW1cK2aoeo97QU=`. The release commit pins
+the Go `1.26.10` toolchain.
+
+`v0.14.1` is a patch release for one defect in the offline witnessed-log
+verifier. The nested `verify-witnessed` module at `v0.14.0` rejects a decision
+record that carries `request_id`, a `check` object, or any schema_version "2"
+route-context member (`adapter_id`, `route_id`, `topology_profile`,
+`execution_claim`): its record type omitted those members and its strict decoder
+treats every member it does not know as unknown. Every decision record from the
+production MCP route at `v0.14.0` carries `request_id` (the adapter sets it on
+every request and `BuildDecisionRecord` copies it), so a witnessed bundle holding
+such a record failed `decision_record_integrity` and `manifest:decisions.jsonl`
+offline; effectively every real witnessed bundle was affected. `boundary verify-record` and the four
+cross-language record verifiers (Go, Python, TypeScript, Rust) are unaffected,
+and nothing about enforcement changes. `v0.14.1` makes the verifier accept
+every member of the decision-record schema, recompute `decision_hash` over all
+of them, and adds a parity gate so a record field, decision mode, or schema
+version cannot be added without a verifier update again. The verifier remains
+stricter than `boundary verify-record` on inputs Boundary never emits (JSON
+`null` members, missing nested required members, invalid UTF-8, non-canonical
+timestamps, malformed hashes, unknown decision modes, unpaired signature
+members); most of those rules predate this release.
+`docs/releases/v0.14.1.md` carries the detail and the list.
+
+Boundary decides before execution only for actions forced through a governed
+Boundary route; paths that bypass Boundary remain outside its control. MCP
+remains the only production adapter; Command Boundary, Edit Boundary, Secure
+GitHub, CLI, CodeExec, gRPC, Managed Agents, Webhook, and A2A remain preview.
+Decision records remain hash-verifiable for covered-field integrity only — not
+authenticity, signing, verdict correctness, enforcement, or completeness — and
+Boundary does not emit `proved` decisions. The Lean files under `docs/proofs/`
+are a reference copy covering only the scoped invariants
+`docs/PROOF_BOUNDARY.md` names, not runtime decisions. Publication upgrades no
+claim.
+
+The public install smoke passed on 2026-11-05 (UTC, Apple M2 macOS).
+`go install` of the root module produced a binary that reported
+`boundary version v0.14.1 go1.26.10` and whose `selftest` finished with 10
+passed and 0 failed; `go install` of the nested module
+`verify-witnessed@v0.14.1` succeeded; the module proxy origin record for
+`github.com/fulcrum-governance/fulcrum-boundary@v0.14.1` reported ref
+`refs/tags/v0.14.1` at hash `487082d`; and `docker run` of
+`ghcr.io/fulcrum-governance/boundary:v0.14.1 selftest` exited 0 with 10 passed.
+That smoke validates only those commands on that host. It did not run
+`brew install`, so Homebrew installation is not validated beyond the cask's
+published version and checksums above; it does not validate routed deployment
+coverage, authenticity, execution proof, or protection of bypass paths.
+
+A follow-up sweep on 2026-11-05 downloaded all 23 release assets: every
+`SHA256SUMS` (12) and `SHA256SUMS-cgo` (4) entry verified, and 22 of the 23
+assets verified with `gh attestation verify`. `SHA256SUMS-cgo` carries no
+attestation of its own: it is assembled by a later job without an attestation
+step, by design. Build-provenance attestations establish which workflow built
+an asset; they do not sign the tags, which are unsigned annotated tags.
+
+The public [`boundary-plugins`](https://github.com/Fulcrum-Governance/boundary-plugins)
+marketplace repository was updated for `v0.14.1` on 2026-11-05 at commit
+`a310e88129fee7e7d19c87644fa0cdfa24948710`, with `README.md` and
+`.claude-plugin/marketplace.json` copied byte-for-byte from
+`integrations/claude-code/marketplace/` in this repository. Their SHA-256
+values are
+`f0c81eabf143b059f50fbb760c56e11e0b7b574eebf347528220e1078d722369`
+and `a732ef42cb5ba0f057936f31a87e1b35d8e67b1bab2a5470e30553cf21fe6d05`.
+In a fresh isolated `CLAUDE_CONFIG_DIR`, Claude Code `2.1.318` added the public
+repository with
+`claude plugin marketplace add Fulcrum-Governance/boundary-plugins --scope user`
+and installed it with
+`claude plugin install boundary@boundary-plugins --scope user --yes`. The
+installed plugin reported version `0.14.1`, four skills, two hook events, and
+source commit `487082d7c39bb8a81f19e758ee5c853321c5e1e3`; the installed
+manifest also passed `claude plugin validate`. This proves the standalone
+repository's public discovery, resolution, installation, and manifest shape. It
+does not prove hook routing coverage, protection of bypass paths, receipt
+authenticity or correctness, execution, Homebrew installation, or acceptance by
+a community marketplace.
+
+Install from the published versioned surfaces:
+
+```bash
+go install github.com/fulcrum-governance/fulcrum-boundary/cmd/boundary@v0.14.1
+go install github.com/Fulcrum-Governance/Fulcrum-Boundary/verify-witnessed@v0.14.1
+docker run --rm ghcr.io/fulcrum-governance/boundary:v0.14.1 selftest
+```
+
+## Published baseline before v0.14.1: v0.14.0
+
+The published `v0.14.0` record is preserved below as reconciled at its own
+publication. Its `verify-witnessed` module carries the known issue that
+`v0.14.1` fixes (described in the section above); the `v0.14.0` tags are
+unchanged.
+
+## Published v0.14.0 release
+
+The annotated root tag object `347a739d7b531ec27a7187f7c3866998512a4e0b`
+(`refs/tags/v0.14.0`) and annotated nested-module tag object
+`e0b76c4e54d1eccf18cd2e5437882e7a7efc460e`
+(`refs/tags/verify-witnessed/v0.14.0`) both peel to the approved release commit
+`a64f4f67c22e1416a4a20fdeb4b3c2d54af44379`.
+
+The [GitHub release](https://github.com/Fulcrum-Governance/Fulcrum-Boundary/releases/tag/v0.14.0)
+is published (not draft or prerelease) with 23 assets: six static archives,
+six static SPDX SBOMs, four native-cgo archives, four native-cgo SPDX SBOMs,
+`SHA256SUMS`, `SHA256SUMS-cgo`, and the fixture-safe
+`boundary-evidence.tar.gz`. It was published at `2026-11-05T02:04:50Z` by
+[release workflow run 41952234192](https://github.com/Fulcrum-Governance/Fulcrum-Boundary/actions/runs/41952234192),
+which concluded successfully. `SHA256SUMS` lists the twelve static archive and
+static SPDX SBOM files.
+
+`ghcr.io/fulcrum-governance/boundary:v0.14.0` and `:latest` resolve to the same
+multi-architecture index,
+`sha256:cf4f5371c1953951990902e8eb508aa00437b9ffd55ee861579a46cc1dd8aca4`.
+The Homebrew cask advanced to tap commit
+`09e160ffae6caf2388bd219459485f066306a945` (`Casks/boundary.rb`, version
+0.14.0). Its four SHA-256 values equal the corresponding `SHA256SUMS` entries:
+`darwin_arm64` `f8bed819e462a18877380e1cea2cf450384d8bb9a93c0d88ff89ffeb5d9cc69f`,
+`darwin_amd64` `5ed272537af0627e3955a18a13cb36fef5b873b095bf53109238861593b7a4ac`,
+`linux_arm64` `71c878703ad8b6e367b4889c92f0828a8d8f47c90fdc7fa5faf83bb2dbcde1e6`,
+and `linux_amd64` `8270256ec931c1b8c47d0542f99a3c91d32f4cc7f574aee1645f8f376587b316`.
+
+The published Go modules resolve through their actual tag refs. The root module
+`github.com/fulcrum-governance/fulcrum-boundary@v0.14.0` resolves through
+`refs/tags/v0.14.0` with module sum
+`h1:vCgePTMWpw7KLFOHPJEoEyH/lHp2k3Adc+sLkaU0QGQ=` and `go.mod` sum
+`h1:pkdRNhiKdrKA9MraIEzhPpXduUoDyQKw5xXMmN8RrbE=`. The exact case-sensitive
+nested module
+`github.com/Fulcrum-Governance/Fulcrum-Boundary/verify-witnessed@v0.14.0`
+resolves through `refs/tags/verify-witnessed/v0.14.0` with module sum
+`h1:7rxcBHVL0LfdNZmHcK/MySzJUFeNspRIUnP4qgty2ug=` and `go.mod` sum
+`h1:HmZ/KHzVXI/EJ3Z3z2W95AIoBmO9DTW1cK2aoeo97QU=`. The release commit pins
+the Go `1.26.10` toolchain for GO-2026-6809 (`crypto/x509`).
+
+`v0.14.0` is a minor pre-1.0 release; `docs/releases/v0.14.0.md` carries the
+full item list. It turns on decision records by default for routed calls on
+the production MCP route (`boundary serve`), makes every adapter fail closed
+the same way on enforcing routes when a required check cannot run, and fixes
+several cases where a `warn` or a malformed rule let a routed call run that
+should have been held. Boundary decides before execution only for actions
+forced through a governed Boundary route; paths that bypass Boundary remain
+outside its control. MCP remains the only production adapter; Command
+Boundary, Edit Boundary, Secure GitHub, CLI, CodeExec, gRPC, Managed Agents,
+Webhook, and A2A remain preview. Decision records remain hash-verifiable for
+covered-field integrity only — not authenticity, signing, verdict correctness,
+enforcement, or completeness — and Boundary does not emit `proved` decisions.
+The Lean files under `docs/proofs/` are a reference copy covering only the
+scoped invariants `docs/PROOF_BOUNDARY.md` names, not runtime decisions.
+Publication upgrades no claim.
+
+The public install smoke passed on 2026-11-05 (UTC, Apple M2 macOS).
+`go install` of the root module produced a binary that
+reported `boundary version v0.14.0 go1.26.10` and whose `selftest` finished
+with 10 passed and 0 failed; `go install` of the nested module
+`verify-witnessed@v0.14.0` succeeded; the module proxy origin record for
+`github.com/fulcrum-governance/fulcrum-boundary@v0.14.0` reported ref `refs/tags/v0.14.0` at hash `a64f4f6`; `docker run` of
+`ghcr.io/fulcrum-governance/boundary:v0.14.0 selftest` passed; the
+`darwin_arm64` static archive verified against `SHA256SUMS`; and
+`gh attestation verify` of that archive against this repository exited 0. That smoke validates only those commands on
+that host. It did not run `brew install`, so Homebrew installation is not
+validated beyond the cask's published version and checksums above; it does not
+validate the plugin or marketplace, routed deployment coverage, authenticity,
+execution proof, or protection of bypass paths.
+
+A follow-up sweep on 2026-11-05 downloaded all 23 release assets: every
+`SHA256SUMS` (12) and `SHA256SUMS-cgo` (4) entry verified, and 22 of the 23
+assets verified with `gh attestation verify` against
+`release.yml@refs/tags/v0.14.0` at `a64f4f6`. `SHA256SUMS-cgo` carries no
+attestation of its own: it is assembled by a later job without an attestation
+step. Build-provenance attestations establish which workflow built an asset;
+they do not sign the tags, which are unsigned annotated tags.
+
+The public [`boundary-plugins`](https://github.com/Fulcrum-Governance/boundary-plugins)
+marketplace repository was updated for `v0.14.0` on 2026-11-05 at commit
+`47947d83f748ca4b58e577719b9f15482c9eaa42`, with `README.md` and
+`.claude-plugin/marketplace.json` copied byte-for-byte from
+`integrations/claude-code/marketplace/` in this repository. Their SHA-256
+values are
+`134ae7ae5f3a5583b1af4fa6abe91b64ea46be8512aeabd7e000911d8965c037`
+and `f25ad324d197f7a5510464d986dc1f4b69614d71a30a8380e3a22ed5b257d230`.
+In a fresh isolated `CLAUDE_CONFIG_DIR`, Claude Code `2.1.318` validated the
+marketplace manifest, added the public repository with
+`claude plugin marketplace add Fulcrum-Governance/boundary-plugins --scope user`,
+and installed it with
+`claude plugin install boundary@boundary-plugins --scope user --yes`. The
+installed plugin reported version `0.14.0`, four skills, two hook events, and
+source commit `a64f4f67c22e1416a4a20fdeb4b3c2d54af44379`; its installed
+manifest also validated. This proves the standalone repository's public
+discovery, resolution, installation, and manifest shape. It does not prove
+hook routing coverage, protection of bypass paths, receipt authenticity or
+correctness, execution, Homebrew installation, or acceptance by a community
+marketplace.
+
+Install from the published versioned surfaces:
+
+```bash
+go install github.com/fulcrum-governance/fulcrum-boundary/cmd/boundary@v0.14.0
+go install github.com/Fulcrum-Governance/Fulcrum-Boundary/verify-witnessed@v0.14.0
+docker run --rm ghcr.io/fulcrum-governance/boundary:v0.14.0 selftest
+```
+
+## Published baseline before v0.14.0: v0.13.1
+
+The published `v0.13.1` record is preserved below as reconciled at its own
+publication, including the original `boundary-plugins` marketplace
+validation.
 
 ## Published v0.13.1 release
 
@@ -134,8 +378,10 @@ constitute community-marketplace acceptance or any broader launch claim.
 
 ## Published baseline before v0.13.1: v0.13.0
 
-The published `v0.13.0` record is preserved below exactly as reconciled at its
-own publication. Nothing in the v0.13.1 section above rewrites it.
+The published `v0.13.0` record is preserved below as reconciled at its own
+publication, with one exception. On 2026-10-14 a sentence about the
+`boundary-plugins` repository was removed, because that repository was created
+after `v0.13.0` was published. The v0.13.1 section above records its state.
 
 ## Published v0.13.0 release
 
@@ -205,9 +451,7 @@ Records remain hash-verifiable for covered-field integrity only — integrity,
 not authenticity, correctness, or execution proof. Command Boundary and Edit
 Boundary — the classifiers the hook routes into — remain delivered previews.
 The release does not change adapter maturity or any claim status, and
-Boundary does not emit `proved` decisions. The `boundary-plugins` marketplace
-repository does not exist and no marketplace submission has been made; the
-marketplace scaffold in this repository remains unpublished.
+Boundary does not emit `proved` decisions.
 
 ## Published baseline before v0.13.0: v0.12.0
 
@@ -266,7 +510,7 @@ witnesses remain Fulcrum-operated on separate infrastructure; the verifier also
 does not prove upstream correctness, completeness, or immutability.
 
 The v0.12.0 release adds the relocated Apache-2.0 verifier; the Secure GitHub
-bypass-proof ladder and narrow stateful official-MCP route (both still preview);
+bypass probe ladder and narrow stateful official-MCP route (both still preview);
 the proof-receipt sidecar; the wired-witness vocabulary reconciliation; per-host
 install docs; the permanent Windows static-only stance; SBOM and provenance
 wiring; kernel escalation await mode and pipeline seam; and the Go 1.26.5
@@ -543,12 +787,12 @@ preview surface to production.
 Secure GitHub is preview. Production status still requires deployment bypass
 evidence and broader live coverage.
 
-Secure GitHub maps a deployment onto an L0-L3 bypass-proof ladder. Routed live
+Secure GitHub maps a deployment onto an L0-L3 bypass probe ladder. Routed live
 conformance earns L1 (the denied write-after-taint no-mutation proof). An
-operator-attested bypass-proof packet that denies every direct GitHub path earns
+operator-attested bypass evidence packet that denies every direct GitHub path earns
 L2, the internal production-candidate gate. L2 does not make Secure GitHub
-production and does not prove the deployment is bypass-proof; the packet records
-and classifies what the operator attested.
+production and does not prove deployment bypass resistance; the packet records
+and classifies what the operator attested. Boundary decides before execution only for actions forced through a governed Boundary route.
 
 Command Boundary remains preview. Direct shell access, CI jobs, and SSH
 sessions remain outside Command Boundary unless routed through Boundary command
@@ -574,7 +818,7 @@ decision_hash; attaching it does not change decision_hash and does not add a `pr
 decision mode. The proof-receipt sidecar is checker-validated: it carries the
 wired witness for the budget and static-privilege invariants. Boundary's runtime
 behavior corresponds to a machine-checked equilibrium analysis (a Nash equilibrium
-and an exact price-of-anarchy bound) upstream in Fulcrum-Proofs; that
+and an exact price-of-anarchy bound) with Lean sources in `docs/proofs/`; that
 correspondence is a design constraint, not a runtime certificate, and trust
 termination is a circuit-transition consistency check, not a per-decision
 termination proof.
@@ -589,8 +833,8 @@ Do not use these as public capability claims:
 - Do not claim live conformance proves deployment bypass resistance.
 - Do not use "production-candidate" as public copy; it is an internal planning
   word and Secure GitHub stays preview until release truth changes.
-- Do not claim the Secure GitHub bypass-proof packet proves the deployment is
-  bypass-proof; it records operator attestations and routed evidence and
+- Do not claim the Secure GitHub bypass evidence packet proves deployment
+  bypass resistance; it records operator attestations and routed evidence and
   classifies the ladder level.
 - Do not claim all adapters production.
 - Do not claim generated policies are production-complete.

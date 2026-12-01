@@ -80,7 +80,7 @@ Canonical: [`docs/DECISION_RECORDS.md`](DECISION_RECORDS.md),
 ## Why is MCP the only "production" route, and what does "preview" mean?
 
 A route earns the `production` label only by passing the adapter-readiness gate:
-non-stub lifecycle steps, a `bypass_proof` step that is implemented or formally
+non-stub lifecycle steps, a `bypass_evidence` step that is implemented or formally
 delegated, at least one fail-closed transport, and test evidence on disk. Today
 exactly one adapter clears that bar: `adapters/mcp`. "Preview" means the surface
 is delivered and labeled but has not earned the production label — its gaps are
@@ -141,8 +141,7 @@ No. Boundary uses proof correspondence as a design constraint, not as a runtime
 certificate, and does not emit `proved` decisions. Correspondence type
 `design` means the runtime behavior was designed to satisfy a proved invariant;
 it does not mean the Go implementation was mechanically extracted from Lean.
-Runtime proof-backed decisions belong to upstream Fulcrum components that
-actually discharge or attach formal evidence. The proof lineage does not
+Boundary has no runtime proof-backed decisions. The Lean sources cited in PROOF_BOUNDARY.md are a reference copy in `docs/proofs/`, taken from Fulcrum-Proofs at `30e40ff`, where they were machine-checked. The proof lineage does not
 prove that every deployment is safe.
 
 Canonical: [`docs/PROOF_BOUNDARY.md`](PROOF_BOUNDARY.md).

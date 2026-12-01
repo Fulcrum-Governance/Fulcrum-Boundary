@@ -54,6 +54,7 @@ All 30 top-level commands. Sub-commands and compound entries (`demo <name>`,
 | `doctor` | Check local routed-surface diagnostics and bypass caveats. | Local-only | This file §1, [docs/DOCTOR.md](./DOCTOR.md) |
 | `evidence` | Bundle and verify local Boundary evidence artifacts (`evidence bundle`, `evidence verify`). | Local-only | This file §1, [docs/EVIDENCE_BUNDLE.md](./EVIDENCE_BUNDLE.md) |
 | `audit` | Pretty-print structured decision records from a log file or stdin. | Local-only | This file §14 |
+| `revoke` | Revoke an agent on `boundary serve` routes so its next routed action is denied (`--lift` undoes it). | Implemented, tested | This file §15A |
 | `trust` | Inspect or reset trust state for an agent (`trust show`, `trust reset`). | Local-only | This file §15 |
 | `completion` | Print a static shell completion script (`completion bash`, `completion zsh`, `completion fish`). | Local-only | This file §16 |
 
@@ -64,10 +65,10 @@ matches the [README](../README.md) quickstart; the demos appear in the same
 order there.
 
 ```bash
-go install github.com/fulcrum-governance/fulcrum-boundary/cmd/boundary@v0.13.1
+go install github.com/fulcrum-governance/fulcrum-boundary/cmd/boundary@v0.14.1
 boundary selftest                                            # Local-only smoke test
 boundary doctor --json                                       # Local-only diagnostics + bypass caveats
-boundary doctor --report                                     # Redacted local report (published v0.13.1 release)
+boundary doctor --report                                     # Redacted local report (published v0.14.1 release)
 boundary demo github-lethal-trifecta      # Lane 1: MCP, the first production route (Delivered)
 boundary demo command-secret-exfil        # Lane 2: Command Boundary, a delivered preview (Preview)
 boundary evidence bundle --include-demo --out boundary-evidence   # Local-only evidence bundle
@@ -89,7 +90,7 @@ and bypass caveats for MCP, Command Boundary, and Edit Boundary, plus first-run
 environment diagnostics for the Go toolchain, cgo / C-toolchain readiness, and
 `go install` PATH resolution. It does not call the network. Doctor output is
 local diagnostics, not proof that every deployment route is protected.
-The published `v0.13.1` release includes `boundary doctor --report`, which emits
+The published `v0.14.1` release includes `boundary doctor --report`, which emits
 redacted JSON for support threads. See [docs/DOCTOR.md](./DOCTOR.md).
 
 `boundary demo github-lethal-trifecta` (Delivered, Lane 1) is the fixture-only
@@ -203,13 +204,19 @@ Stateful route to the official GitHub MCP endpoint:
 boundary mcp secure-github \
   --source-owner SOURCE_OWNER --source-repo SOURCE_REPO --source-issue 123 \
   --target-owner TARGET_OWNER --target-repo TARGET_REPO --target-branch main \
-  --token-env GITHUB_PERSONAL_ACCESS_TOKEN
+  --token-env GITHUB_PERSONAL_ACCESS_TOKEN \
+  --agent-id claude-code --policies .boundary/policies   # optional: live revocation
 ```
+
+`--agent-id` (default `claude-code`) is the agent the route records and what
+`boundary revoke --agent` names. `--policies DIR` loads DIR on every tool call
+(see §15A); `--receipt-seed PATH` signs every decision record with the 64-hex
+Ed25519 seed at PATH.
 
 The denied-write path must report `actual action: DENY`,
 `reason: lethal_trifecta_detected`, `upstream_called=false`, and
 `github_mutation_called=false`. Secure GitHub remains preview until deployment
-bypass proof exists.
+bypass evidence exists.
 
 `boundary mcp secure-github` listens only on loopback, reads the upstream token
 from the named environment variable, and exposes only `issue_read` and
@@ -285,7 +292,7 @@ sync before shipping a Boundary release branch.
 ## 8A. Policy-as-Code Test Commands
 
 > **Availability:** `boundary test` shipped in `v0.9.0` and remains included in
-> the published `v0.13.1` release; the historical `@v0.8.0` install does not.
+> the published `v0.14.1` release; the historical `@v0.8.0` install does not.
 
 ```bash
 boundary test --path tests/fixtures/policy-test/cases
@@ -316,7 +323,7 @@ bundle.
 > **Availability:** `boundary verify-record` and `schema_version "1"` records are
 > baseline. The `schema_version "2"` route-context path described below, along
 > with `boundary explain` / `boundary replay` in sections 10–11, shipped in
-> `v0.8.0` and remains included in the published `v0.13.1` release; `go install …@v0.13.1` includes them.
+> `v0.8.0` and remains included in the published `v0.14.1` release.
 
 ```bash
 boundary verify-record record.json
@@ -377,8 +384,7 @@ that actually ran. See [docs/DECISION_RECORDS.md](./DECISION_RECORDS.md) and
 ## 10. Decision-Record Explanation Commands
 
 > **Availability:** `boundary explain` (this section) and `boundary replay`
-> (section 11) shipped in `v0.9.0` and remain in the published `v0.13.1` release, so `go install …@v0.13.1` includes
-> them. They join the rest of the current first-run path — `selftest`, `doctor`,
+> (section 11) shipped in `v0.9.0` and remain in the published `v0.14.1` release. They join the rest of the current first-run path — `selftest`, `doctor`,
 > the two proof demos, `evidence bundle`/`verify`, and `verify-record` on a
 > `schema_version "1"` or `"2"` record.
 
@@ -414,7 +420,7 @@ bypass a record cannot see. `topology_profile` is asserted, not attested, and
 ## 11. Decision-Record Replay Commands
 
 > **Availability:** like `boundary explain` (section 10), `boundary replay` is
-> in the `v0.9.0` release and the published `v0.13.1` release; `go install …@v0.13.1` includes it.
+> in the `v0.9.0` release and the published `v0.14.1` release.
 
 ```bash
 boundary replay record.json --request request.json --policies ./policies/
@@ -510,7 +516,10 @@ Flags (transcribed from `boundary serve --help`):
 | `--trust-mode` | `disabled` | Trust mode: `disabled`, `standalone`, or `kernel`. |
 | `--trust-redis-url` | `redis://localhost:6379` | Redis URL for kernel trust mode. |
 | `--require-agent-id` | `false` | Deny protected adapter requests without agent identity. |
+| `--dry-run` | `false` | Record every deny and `check_indeterminate` with `dry_run: true` and let the call proceed. These calls do not change the agent's trust. `escalate` and `require_approval` still hold the call. Also set by `security.dry_run` in `--config`. |
 | `--receipt-seed` | _(unset)_ | Path to a 64-hex Ed25519 seed; when set, signs every emitted decision record (off by default). A missing/short/non-hex seed fails closed: error to stderr, exit 1, before the listener opens. See [docs/SIGNING.md](./SIGNING.md). |
+| `--record-dir` | `.boundary/serve` | Directory for decision records. Every decision is written as a single-record JSON object under `DIR/records/` that `boundary verify-record` accepts, plus `DIR/decision-records.jsonl`. A relative path resolves against the working directory. Also set by `server.record_dir` in `--config`. The directory is kept owner-only: a missing one is created `0700`; an existing one owned by the serve user that grants group or other access is changed to `0700`, with one startup line saying so; a symlink, a non-directory, or a directory owned by another user exits 1 before the listener opens, as does a directory that cannot be created. Record files are written `0600`. A record that cannot be written counts as an audit delivery failure and does not change the decision. Records have no retention or rotation yet. |
+| `--no-records` | `false` | Write no decision records; only the stdout audit log remains. Also set by `server.records: false` in `--config`. |
 
 `boundary serve` governs only requests that arrive through the served route.
 Direct access to the upstream MCP server is a deployment bypass unless network
@@ -583,6 +592,51 @@ state for the agent and operates on the in-process standalone backend only — i
 accepts no backend flags. These commands are diagnostic utilities; they do not
 alter governance policy or affect running pipeline evaluations directly.
 
+## 15A. Revoke Command
+
+```bash
+boundary revoke --agent agent-7 --policies ./policies/ --reason "approval withdrawn"
+boundary revoke --agent agent-7 --policies ./policies/ --lift
+```
+
+`boundary revoke` writes `revoked-<agent>.yaml` into the policy directory: one
+`deny` rule named `revoked:<agent>`, scoped to that agent, matching every tool.
+The write is atomic (temp file, then rename). `--lift` removes the file.
+
+- **Implemented and tested:** `boundary serve` re-hashes its policy directory
+  before every evaluation and reloads it when the hash changes, so the next
+  routed action from the revoked agent is denied and is not forwarded. That
+  includes a request the agent queued before the revoke and a retry of a call
+  that was allowed earlier. The decision record carries `matched_rule:
+  revoked:<agent>` and the hash of the bundle that decided, and it verifies
+  against the policy directory with `boundary verify-record`.
+  (`internal/boundarycli/revoke_test.go`, `TestNextActionTest_*`.)
+- **Fails closed (tested):** if the directory can't be loaded, or changes while
+  it's being loaded, the evaluation returns `check_indeterminate` and nothing is
+  forwarded. Boundary doesn't fall back to the previous rules.
+- **Claude Code hook (implemented and tested):** `boundary hook pretooluse
+  --policies DIR` reads the same directory on every call, so the revoked
+  agent's next routed Bash or edit call is denied the same way, with a record
+  that verifies against DIR (signed with `--receipt-seed`). The bundle can only
+  make the compiled-in verdict stricter, and a bundle that can't be loaded
+  denies regardless of `--failmode`.
+  (`internal/boundarycli/hook_revoke_test.go`.)
+- **Secure GitHub MCP route (implemented and tested):** `boundary mcp
+  secure-github --policies DIR` writes the route's built-in rules to
+  `DIR/secure-github-mcp.yaml` if it's missing and reads DIR on every tool
+  call, so `boundary revoke --agent <id>` (matching the route's `--agent-id`)
+  denies the next call before GitHub is called, with a record that verifies
+  against DIR (signed with `--receipt-seed`). A directory that can't be loaded,
+  or that drops or changes a built-in rule, blocks every call.
+  (`internal/boundarycli/securegithub_revoke_test.go`.)
+- **Scope:** routed actions only. Revocation covers what goes through
+  `boundary serve`, the tools the hook routes, and the Secure GitHub route when
+  it's started with `--policies`. It doesn't reach tools the hook doesn't
+  route, or anything that bypasses the route.
+- **No undo:** revoking stops what comes next. It doesn't undo actions that
+  already ran, and it doesn't cancel a call that was already forwarded before
+  the policy file landed.
+
 ## 16. Completion Command
 
 ```bash
@@ -603,7 +657,7 @@ shell name exits 1 and enumerates the valid options.
 ## 17. Agent Hook Commands
 
 > **Availability:** the `boundary hook` family ships in the published
-> `v0.13.1` release.
+> `v0.14.1` release.
 
 ```bash
 printf '{"tool_name":"Bash","tool_input":{"command":"rm -rf dist"}}' | boundary hook pretooluse
@@ -627,6 +681,8 @@ that can diverge from it. The full integration is
 | `--dir DIR` | `.boundary/hook` (`BOUNDARY_HOOK_DIR`) | Directory decision records are written to. |
 | `--failmode open\|closed\|ask` | `ask` (`BOUNDARY_HOOK_FAILMODE`) | Posture on an internal **fault** — event unparseable, nothing to classify, classifier error. `ask` prompts, `open` allows, `closed` denies. A Boundary `deny` always blocks regardless. |
 | `--agent-id ID` | `claude-code` (`BOUNDARY_HOOK_AGENT_ID`) | Advisory agent-id label written to the record. Nothing authenticates it. |
+| `--policies DIR` | none (`BOUNDARY_HOOK_POLICY_DIR`) | Operator policy directory, loaded fresh on every call. Each routed call is also checked against it; it can only make the verdict stricter, and a bundle that can't be loaded denies regardless of `--failmode`. This is how `boundary revoke` reaches the hook (§15A). |
+| `--receipt-seed FILE` | off | Sign every decision record with the Ed25519 seed in FILE (64 hex chars). A seed that can't be loaded exits 1. |
 
 Reads one Claude Code `PreToolUse` event as JSON on stdin and writes the decision
 as JSON on stdout. The JSON, not the exit code, is what stops a tool call: the

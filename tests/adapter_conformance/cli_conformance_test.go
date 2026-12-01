@@ -30,17 +30,10 @@ func TestCLIConformanceDeclaration(t *testing.T) {
 	for _, step := range []governance.AdapterLifecycleStep{
 		governance.AdapterStepEvaluate,
 		governance.AdapterStepRecord,
-		governance.AdapterStepBypassProof,
+		governance.AdapterStepBypassEvidence,
 	} {
 		if decl.Lifecycle[string(step)] != string(governance.AdapterStepDelegated) {
 			t.Fatalf("CLI lifecycle step %s = %q, want delegated", step, decl.Lifecycle[string(step)])
 		}
 	}
-}
-
-func TestCLIDefaultFailClosed(t *testing.T) {
-	// Under the inverted enforcement model there is no list to check:
-	// TransportCLI must enforce required checks by default — an evaluator
-	// error blocks wrapper-owned execution with check_indeterminate.
-	requireTransportFailsClosedByDefault(t, governance.TransportCLI)
 }

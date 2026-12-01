@@ -48,6 +48,24 @@ type PipelineConfig struct {
 	// PolicyBundleHash is copied into receipt-grade decision records.
 	PolicyBundleHash string
 
+	// PolicyDir, when set, makes StaticPolicies live (FUL-771). Before every
+	// evaluation the pipeline re-hashes the directory; when the hash differs
+	// from the active bundle it reloads, so a policy change (including a
+	// `boundary revoke` rule) decides the next evaluation without a restart.
+	// StaticPolicies and PolicyBundleHash label the pipeline until the first
+	// evaluation, which always reads the directory. A reload that
+	// fails, or a bundle that changes mid-reload, makes that evaluation
+	// CHECK_INDETERMINATE/missing_config: it blocks rather than falling back to
+	// the previous rules.
+	PolicyDir string
+
+	// RequiredRules are rules every bundle loaded from PolicyDir must contain
+	// unchanged (policy_file aside). A bundle missing or altering one is
+	// treated as a failed reload, so an operator directory can add rules but
+	// cannot delete or weaken a route's built-in ones. Ignored without
+	// PolicyDir.
+	RequiredRules []StaticPolicyRule
+
 	// BuildDigest identifies the Boundary binary or image that emitted the record.
 	BuildDigest string
 
@@ -136,6 +154,11 @@ func (cfg PipelineConfig) Validate() error {
 			return fmt.Errorf("%w: entry %d (transport %q) carries no reason", ErrInvalidNonEnforcingTransport, i, d.Transport)
 		}
 	}
+	for i, rule := range cfg.StaticPolicies {
+		if rule.Action != strings.ToLower(strings.TrimSpace(rule.Action)) || !policyeval.IsRuleAction(rule.Action) {
+			return fmt.Errorf("%w: rule %d (%q) has action %q", ErrInvalidStaticRuleAction, i, rule.Name, rule.Action)
+		}
+	}
 	return nil
 }
 
@@ -157,22 +180,23 @@ type PolicyEvaluator interface {
 //
 // This is the shared core of Boundary: all transport adapters call Pipeline.Evaluate().
 type Pipeline struct {
-	trustChecker     TrustChecker
-	interceptors     *InterceptorRegistry
-	evaluator        PolicyEvaluator
-	auditor          AuditPublisher
-	staticPolicies   []StaticPolicyRule
-	gatewayVersion   string
-	policyBundleHash string
-	buildDigest      string
-	topologyProfile  string
-	requireAgentID   bool
-	nonEnforcing     map[TransportType]string
-	dryRun           bool
-	signer           ReceiptSigner
-	escalation       EscalationHandler
-	configErr        error
-	auditFailures    atomic.Int64
+	trustChecker    TrustChecker
+	interceptors    *InterceptorRegistry
+	evaluator       PolicyEvaluator
+	auditor         AuditPublisher
+	policies        atomic.Pointer[policyBundle]
+	policyDir       string
+	requiredRules   []StaticPolicyRule
+	gatewayVersion  string
+	buildDigest     string
+	topologyProfile string
+	requireAgentID  bool
+	nonEnforcing    map[TransportType]string
+	dryRun          bool
+	signer          ReceiptSigner
+	escalation      EscalationHandler
+	configErr       error
+	auditFailures   atomic.Int64
 	// Audit-degradation accounting (ADR-047): every publish draws a
 	// monotonic ticket from auditSeq; auditFailSeq and auditOKSeq are the
 	// high-water marks of tickets whose deliveries failed and succeeded.
@@ -204,7 +228,17 @@ func NewPipeline(cfg PipelineConfig, trust TrustChecker, evaluator PolicyEvaluat
 		auditor = noopAuditPublisher{}
 	}
 	if evaluator == nil {
-		evaluator = policyeval.NewEvaluator(nil)
+		// No caller evaluator: use a strict evaluator with an empty policy
+		// set. An empty set has no rules to fault, so outcomes match the
+		// former non-strict fallback; strict mode guarantees that if the set
+		// is ever replaced with an invalid one, evaluation reports
+		// StrictValidationFailed (CHECK_INDETERMINATE below) instead of
+		// silently skipping rules (FUL-732, ADR-047).
+		strict, err := policyeval.NewEvaluatorStrict(nil)
+		if err != nil && configErr == nil {
+			configErr = fmt.Errorf("governance: default strict evaluator: %w", err)
+		}
+		evaluator = strict
 	}
 
 	// Every transport enforces by default; only the transports explicitly
@@ -217,23 +251,25 @@ func NewPipeline(cfg PipelineConfig, trust TrustChecker, evaluator PolicyEvaluat
 		nonEnforcing[d.Transport] = d.Reason
 	}
 
-	return &Pipeline{
-		trustChecker:     trust,
-		interceptors:     NewInterceptorRegistry(),
-		evaluator:        evaluator,
-		auditor:          auditor,
-		staticPolicies:   cfg.StaticPolicies,
-		gatewayVersion:   cfg.GatewayVersion,
-		policyBundleHash: cfg.PolicyBundleHash,
-		buildDigest:      cfg.BuildDigest,
-		topologyProfile:  cfg.TopologyProfile,
-		requireAgentID:   cfg.RequireAgentID,
-		nonEnforcing:     nonEnforcing,
-		dryRun:           cfg.DryRun,
-		signer:           cfg.ReceiptSigner,
-		escalation:       cfg.Escalation,
-		configErr:        configErr,
+	p := &Pipeline{
+		trustChecker:    trust,
+		interceptors:    NewInterceptorRegistry(),
+		evaluator:       evaluator,
+		auditor:         auditor,
+		policyDir:       cfg.PolicyDir,
+		requiredRules:   cfg.RequiredRules,
+		gatewayVersion:  cfg.GatewayVersion,
+		buildDigest:     cfg.BuildDigest,
+		topologyProfile: cfg.TopologyProfile,
+		requireAgentID:  cfg.RequireAgentID,
+		nonEnforcing:    nonEnforcing,
+		dryRun:          cfg.DryRun,
+		signer:          cfg.ReceiptSigner,
+		escalation:      cfg.Escalation,
+		configErr:       configErr,
 	}
+	p.policies.Store(&policyBundle{rules: cfg.StaticPolicies, hash: cfg.PolicyBundleHash})
+	return p
 }
 
 // ConfigError returns the configuration error recorded at construction, or
@@ -276,15 +312,17 @@ func toolMatches(pattern, toolName string) bool {
 }
 
 // Evaluate runs the full governance pipeline for a request. It executes four
-// stages in order; each may return a terminal decision, otherwise control
-// falls through to the next stage:
+// stages in order. The most restrictive verdict wins (deny > require_approval
+// > escalate > warn > allow): a deny or CHECK_INDETERMINATE ends evaluation,
+// and any other verdict is kept while later stages run and may raise it.
 //
 //  1. Trust Check — the configured TrustChecker (in-process Beta evaluator in
 //     standalone mode, or the Redis-backed backend in kernel mode). Skipped
 //     when no checker is set or AgentID is empty. Isolated/Terminated → deny;
 //     Evaluating → score 0.5; a checker error or panic is a required-check
 //     failure (ADR-047 CHECK_INDETERMINATE, category from the error kind).
-//  2. Static Policy Rules — linear scan; the first matching deny terminates.
+//  2. Static Policy Rules — every rule is matched; the most restrictive
+//     matching rule decides and every match is listed in MatchedRules.
 //  3. Domain Interceptors — per-tool hooks; an interceptor error, panic, or
 //     invalid blocking result is a required-check failure.
 //  4. PolicyEval Engine — the portable evaluator. An evaluator error, panic,
@@ -306,6 +344,9 @@ func toolMatches(pattern, toolName string) bool {
 // trust_transition event when the trust state changes). Dry-run conversion
 // happens AFTER audit so logs always reflect the real decision.
 func (p *Pipeline) Evaluate(ctx context.Context, req *GovernanceRequest) (*GovernanceDecision, error) {
+	if p == nil {
+		return unconfiguredDecision(req), nil
+	}
 	start := time.Now()
 
 	if req.EnvelopeID == "" {
@@ -331,6 +372,7 @@ func (p *Pipeline) Evaluate(ctx context.Context, req *GovernanceRequest) (*Gover
 		DecisionMode: DecisionModeDeterministic,
 		TrustState:   TrustStateTrusted.String(),
 	}
+	bundle := p.activePolicies()
 	trustState := TrustStateTrusted
 	var trustUpdate *TrustDecisionUpdate
 
@@ -356,14 +398,14 @@ func (p *Pipeline) Evaluate(ctx context.Context, req *GovernanceRequest) (*Gover
 				Detail:   fmt.Sprintf("trust update failed: %v", err),
 			})
 		}
-		p.emitAudit(ctx, req, decision)
+		p.emitAudit(ctx, req, decision, bundle.hash)
 		if trustUpdate != nil && trustUpdate.Transition {
-			p.emitTrustTransition(ctx, req, decision, *trustUpdate)
+			p.emitTrustTransition(ctx, req, decision, *trustUpdate, bundle.hash)
 		}
 		// A configuration-error outcome is never laundered through dry-run:
 		// an invalid enforcement posture cannot distinguish allow from deny,
 		// so its check_indeterminate stands even in audit-only mode.
-		if p.dryRun && p.configErr == nil && (decision.Action == "deny" || decision.Action == ActionCheckIndeterminate) {
+		if p.dryRunConverts(decision) {
 			original := decision.Reason
 			if original == "" {
 				original = "(no reason)"
@@ -388,6 +430,19 @@ func (p *Pipeline) Evaluate(ctx context.Context, req *GovernanceRequest) (*Gover
 			Class:    CheckClassConfig,
 			Category: FailureMissingConfig,
 			Cause:    p.configErr.Error(),
+		}, true)
+		return decision, nil
+	}
+
+	// A live policy bundle that could not be reloaded cannot say which rules
+	// apply now, so the request blocks rather than running on stale rules.
+	if bundle.err != nil {
+		p.markCheckFailureEnforced(decision, req, &CheckFailure{
+			Stage:    CheckStageConfig,
+			Class:    CheckClassConfig,
+			Category: FailureMissingConfig,
+			Cause:    "policy reload failed",
+			Detail:   bundle.err.Error(),
 		}, true)
 		return decision, nil
 	}
@@ -443,43 +498,48 @@ func (p *Pipeline) Evaluate(ctx context.Context, req *GovernanceRequest) (*Gover
 		}
 	}
 
-	// Stage 2: Static Policy Rules (glob-aware tool and launch-grade field matches)
-	for _, rule := range p.staticPolicies {
+	// Stage 2: Static Policy Rules. Every rule is checked against the request;
+	// the most restrictive match decides, so rule order and file order never
+	// let a warn hide a deny.
+	var winner *StaticPolicyRule
+	for i := range bundle.rules {
+		rule := &bundle.rules[i]
 		if !rule.matchesRequest(req) {
 			continue
 		}
-		decision.PolicyID = rule.Name
-		decision.MatchedRule = rule.Name
-		decision.PolicyFile = rule.PolicyFile
+		decision.MatchedRules = append(decision.MatchedRules, rule.Name)
+		if winner == nil || staticRuleRank(rule.Action) > staticRuleRank(winner.Action) {
+			winner = rule
+		}
+	}
+	if winner != nil {
+		decision.PolicyID = winner.Name
+		decision.MatchedRule = winner.Name
+		decision.PolicyFile = winner.PolicyFile
 		// Use the same adoptable-mode allow-set as the escalation seam so a
 		// mis-set or hostile policy mode (e.g. "proved") cannot make the
 		// standalone pipeline emit a non-deterministic or proof-grade decision.
-		if isAdoptableEscalationMode(rule.DecisionMode) {
-			decision.DecisionMode = rule.DecisionMode
+		if isAdoptableEscalationMode(winner.DecisionMode) {
+			decision.DecisionMode = winner.DecisionMode
 		}
-		if rule.Action == "deny" {
+		switch winner.Action {
+		case "deny":
 			decision.Action = "deny"
-			decision.Reason = rule.Reason
+			decision.Reason = winner.Reason
 			if decision.Reason == "" {
-				decision.Reason = fmt.Sprintf("denied by policy %q", rule.Name)
+				decision.Reason = fmt.Sprintf("denied by policy %q", winner.Name)
 			}
 			return decision, nil
-		}
-		if rule.Action == "warn" || rule.Action == "audit" {
+		case "warn", "audit":
 			decision.Action = "warn"
-			decision.Reason = rule.Reason
-			return decision, nil
-		}
-		if rule.Action == "escalate" {
+			decision.Reason = winner.Reason
+		case "escalate":
 			decision.Action = "escalate"
-			decision.Reason = rule.Reason
+			decision.Reason = winner.Reason
 			decision.DecisionMode = DecisionModeClassified
-			return decision, nil
-		}
-		if rule.Action == "require_approval" {
+		case "require_approval":
 			decision.Action = "require_approval"
-			decision.Reason = rule.Reason
-			return decision, nil
+			decision.Reason = winner.Reason
 		}
 	}
 
@@ -514,9 +574,7 @@ func (p *Pipeline) Evaluate(ctx context.Context, req *GovernanceRequest) (*Gover
 			if !decision.Allowed() {
 				return decision, nil
 			}
-		} else {
-			decision.Action = action
-			decision.Reason = interceptResult.Reason
+		} else if adoptStricter(decision, action, interceptResult.Reason) && decision.Action == "deny" {
 			return decision, nil
 		}
 	}
@@ -543,14 +601,56 @@ func (p *Pipeline) Evaluate(ctx context.Context, req *GovernanceRequest) (*Gover
 		})
 		return decision, nil
 	}
+	// A strict evaluator that refused an invalid policy set reports a
+	// deny-shaped result; it is a fault, not a substantive denial, so it is
+	// CHECK_INDETERMINATE (ADR-047). On a declared non-enforcing transport the
+	// would-have-blocked context is recorded and the default allow stands.
+	if evalDecision.StrictValidationFailed {
+		p.markCheckFailure(decision, req, &CheckFailure{
+			Stage:    CheckStagePolicyEval,
+			Class:    CheckClassPolicy,
+			Category: FailureMissingConfig,
+			Cause:    "policy set failed strict validation",
+			Detail:   evalDecision.Reason,
+		})
+		return decision, nil
+	}
+	// A policy or rule whose evaluation faulted was skipped, so a deny it
+	// carries never fired: the verdict cannot be trusted unless the evaluator
+	// still denied. Anything short of deny becomes CHECK_INDETERMINATE.
+	var deniedDespiteFault *CheckFailure
+	if len(evalDecision.EvaluationErrors) > 0 {
+		category := FailureInvalidResult
+		if evalDecision.EvaluationTimedOut {
+			category = FailureTimeout
+		}
+		cf := &CheckFailure{
+			Stage:    CheckStagePolicyEval,
+			Class:    CheckClassPolicy,
+			Category: category,
+			Cause:    "policy or rule evaluation faulted and was skipped",
+			Detail:   strings.Join(evalDecision.EvaluationErrors, "; "),
+		}
+		if evalDecision.Action != policyeval.ActionDeny {
+			p.markCheckFailure(decision, req, cf)
+			if !decision.Allowed() {
+				return decision, nil
+			}
+		} else {
+			deniedDespiteFault = cf
+		}
+	}
 	{
+		adopted := false
 		switch evalDecision.Action {
 		case policyeval.ActionDeny:
-			decision.Action = "deny"
-			decision.Reason = evalDecision.Reason
+			adopted = adoptStricter(decision, "deny", evalDecision.Reason)
 		case policyeval.ActionEscalate:
-			decision.Action = "escalate"
-			decision.Reason = evalDecision.EscalationReason
+			prior := *decision
+			if !adoptStricter(decision, "escalate", evalDecision.EscalationReason) {
+				break
+			}
+			adopted = true
 			// Escalation implies a semantic condition the evaluator could not
 			// resolve deterministically (see pipeline_coverage_test.go
 			// newSemanticEscalatePolicy). Relabel the decision so downstream
@@ -565,15 +665,19 @@ func (p *Pipeline) Evaluate(ctx context.Context, req *GovernanceRequest) (*Gover
 			// on a human).
 			if p.escalation != nil && !p.dryRun {
 				p.resolveEscalation(ctx, req, decision)
+				// An approval cannot lower an earlier warn: restore it and its
+				// attribution. A stricter resolution (deny) stands.
+				if verdictRank[decision.Action] < verdictRank[prior.Action] {
+					restoreVerdict(decision, &prior)
+					adopted = false
+				}
 			} else if p.escalation != nil && p.dryRun {
 				decision.Reason = decision.Reason + " (dry-run: escalation await skipped)"
 			}
 		case policyeval.ActionRequireApproval:
-			decision.Action = "require_approval"
-			decision.Reason = evalDecision.Reason
+			adopted = adoptStricter(decision, "require_approval", evalDecision.Reason)
 		case policyeval.ActionWarn:
-			decision.Action = "warn"
-			decision.Reason = evalDecision.Reason
+			adopted = adoptStricter(decision, "warn", evalDecision.Reason)
 		case policyeval.ActionAllow:
 			// Explicit allow: the decision keeps its allow default.
 		default:
@@ -587,10 +691,15 @@ func (p *Pipeline) Evaluate(ctx context.Context, req *GovernanceRequest) (*Gover
 				Detail:   fmt.Sprintf("policy evaluation returned unknown action %q", evalDecision.Action.String()),
 			})
 		}
-		if evalDecision.MatchedPolicy != nil {
+		if evalDecision.MatchedPolicy != nil && (adopted || decision.MatchedRule == "") {
 			decision.PolicyID = evalDecision.MatchedPolicy.PolicyId
 		}
 	}
+	// The deny stands; the skipped faults are still recorded on Check.
+	p.markCheckFailure(decision, req, deniedDespiteFault)
+	// The deny stood on a rule that evaluated cleanly, so it is still a real
+	// policy outcome for trust scoring even though a sibling check faulted.
+	decision.trustCountableDespiteCheck = deniedDespiteFault != nil && decision.Action == "deny"
 
 	return decision, nil
 }
@@ -636,6 +745,14 @@ func (p *Pipeline) markCheckFailureEnforced(decision *GovernanceDecision, req *G
 		decision.TrustState = TrustStateUnknown.String()
 	}
 	if enforcing {
+		if decision.Action == "warn" && decision.MatchedRule != "" {
+			// The failed check decided, not the earlier warn rule. MatchedRules
+			// still lists every static match.
+			decision.MatchedRule = ""
+			decision.PolicyFile = ""
+			decision.PolicyID = ""
+			decision.DecisionMode = DecisionModeDeterministic
+		}
 		decision.Action = ActionCheckIndeterminate
 		decision.Reason = fmt.Sprintf("check indeterminate (%s/%s): %s", cf.Stage, cf.Category, cf.Cause)
 		return
@@ -693,6 +810,11 @@ func (p *Pipeline) evaluatePolicy(ctx context.Context, evalReq *policyeval.Evalu
 // the trust backend at the pipeline boundary as a panic-category check
 // failure.
 func (p *Pipeline) recordTrustDecisionSafe(ctx context.Context, req *GovernanceRequest, decision *GovernanceDecision) (update *TrustDecisionUpdate, err error) {
+	// A verdict dry-run will let through was never enforced, so it must not
+	// change the agent's live trust.
+	if p.dryRunConverts(decision) {
+		return nil, nil
+	}
 	defer func() {
 		if r := recover(); r != nil {
 			update = nil
@@ -750,6 +872,57 @@ func (p *Pipeline) resolveEscalation(ctx context.Context, req *GovernanceRequest
 // Anything else — including an empty action — is treated as a handler fault so
 // a buggy or hostile handler cannot inject an out-of-vocabulary action into a
 // decision record.
+// verdictRank orders pipeline verdicts by restrictiveness. A verdict outside
+// the table ranks as allow.
+var verdictRank = map[string]int{"allow": 0, "warn": 1, "escalate": 2, "require_approval": 3, "deny": 4}
+
+// staticRuleRank orders static rule actions; audit ranks just below warn so a
+// warn rule names the decision when both match.
+func staticRuleRank(action string) int {
+	switch action {
+	case "audit":
+		return 1
+	case "warn":
+		return 2
+	case "escalate":
+		return 3
+	case "require_approval":
+		return 4
+	case "deny":
+		return 5
+	}
+	return 0
+}
+
+// adoptStricter replaces the decision's verdict with action when action is
+// more restrictive, and reports whether it did. A verdict that replaces a
+// static rule's verdict did not come from that rule, so the rule attribution
+// and its decision mode are cleared; MatchedRules keeps every static match.
+func adoptStricter(decision *GovernanceDecision, action, reason string) bool {
+	if verdictRank[action] <= verdictRank[decision.Action] {
+		return false
+	}
+	decision.Action = action
+	decision.Reason = reason
+	if decision.MatchedRule != "" {
+		decision.MatchedRule = ""
+		decision.PolicyFile = ""
+		decision.PolicyID = ""
+		decision.DecisionMode = DecisionModeDeterministic
+	}
+	return true
+}
+
+// restoreVerdict puts back the verdict and attribution saved in prior.
+func restoreVerdict(decision, prior *GovernanceDecision) {
+	decision.Action = prior.Action
+	decision.Reason = prior.Reason
+	decision.MatchedRule = prior.MatchedRule
+	decision.PolicyFile = prior.PolicyFile
+	decision.PolicyID = prior.PolicyID
+	decision.DecisionMode = prior.DecisionMode
+}
+
 func isValidEscalatedAction(a string) bool {
 	switch a {
 	case "allow", "deny", "warn", "escalate", "require_approval":
@@ -792,8 +965,15 @@ func routeID(req *GovernanceRequest) string {
 	return string(req.Transport) + ":" + req.ToolName
 }
 
-func (p *Pipeline) emitAudit(ctx context.Context, req *GovernanceRequest, decision *GovernanceDecision) {
+// dryRunConverts reports whether dry-run turns this blocking decision into
+// an allow. A configuration-error outcome is never converted.
+func (p *Pipeline) dryRunConverts(decision *GovernanceDecision) bool {
+	return p.dryRun && p.configErr == nil && (decision.Action == "deny" || decision.Action == ActionCheckIndeterminate)
+}
+
+func (p *Pipeline) emitAudit(ctx context.Context, req *GovernanceRequest, decision *GovernanceDecision, policyBundleHash string) {
 	event := AuditEvent{
+		DryRun:              p.dryRunConverts(decision),
 		RequestID:           req.RequestID,
 		Transport:           req.Transport,
 		ToolName:            req.ToolName,
@@ -804,13 +984,14 @@ func (p *Pipeline) emitAudit(ctx context.Context, req *GovernanceRequest, decisi
 		AgentID:             req.AgentID,
 		TenantID:            req.TenantID,
 		Timestamp:           time.Now(),
-		PolicyBundleHash:    p.policyBundleHash,
+		PolicyBundleHash:    policyBundleHash,
 		BoundaryBuildDigest: p.buildDigest,
 		RequestHash:         ComputeRequestHash(req),
 		TrustState:          decision.TrustState,
 		DecisionMode:        decision.DecisionMode,
 		Check:               decision.Check,
 		MatchedRule:         decision.MatchedRule,
+		MatchedRules:        decision.MatchedRules,
 		PolicyFile:          decision.PolicyFile,
 		GatewayVersion:      decision.GatewayVersion,
 		TraceID:             req.TraceID,
@@ -861,7 +1042,7 @@ func (p *Pipeline) recordTrustDecision(ctx context.Context, req *GovernanceReque
 	if !ok {
 		return nil, nil
 	}
-	if decision == nil || decision.Check != nil || strings.HasPrefix(decision.Reason, "trust check failed") || strings.Contains(decision.Reason, " is ISOLATED") || strings.Contains(decision.Reason, " is TERMINATED") {
+	if decision == nil || (decision.Check != nil && !decision.trustCountableDespiteCheck) || strings.HasPrefix(decision.Reason, "trust check failed") || strings.Contains(decision.Reason, " is ISOLATED") || strings.Contains(decision.Reason, " is TERMINATED") {
 		return nil, nil
 	}
 	update, err := backend.RecordDecision(ctx, req, decision)
@@ -871,7 +1052,7 @@ func (p *Pipeline) recordTrustDecision(ctx context.Context, req *GovernanceReque
 	return &update, nil
 }
 
-func (p *Pipeline) emitTrustTransition(ctx context.Context, req *GovernanceRequest, decision *GovernanceDecision, update TrustDecisionUpdate) {
+func (p *Pipeline) emitTrustTransition(ctx context.Context, req *GovernanceRequest, decision *GovernanceDecision, update TrustDecisionUpdate, policyBundleHash string) {
 	event := AuditEvent{
 		EventType:           "trust_transition",
 		RequestID:           req.RequestID,
@@ -884,12 +1065,13 @@ func (p *Pipeline) emitTrustTransition(ctx context.Context, req *GovernanceReque
 		AgentID:             req.AgentID,
 		TenantID:            req.TenantID,
 		Timestamp:           time.Now(),
-		PolicyBundleHash:    p.policyBundleHash,
+		PolicyBundleHash:    policyBundleHash,
 		BoundaryBuildDigest: p.buildDigest,
 		RequestHash:         ComputeRequestHash(req),
 		TrustState:          update.After.State.String(),
 		DecisionMode:        DecisionModeDeterministic,
 		MatchedRule:         decision.MatchedRule,
+		MatchedRules:        decision.MatchedRules,
 		PolicyFile:          decision.PolicyFile,
 		GatewayVersion:      decision.GatewayVersion,
 		TraceID:             req.TraceID,

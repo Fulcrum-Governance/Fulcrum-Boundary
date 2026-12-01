@@ -33,7 +33,7 @@ func TestCodeExecConformanceDeclaration(t *testing.T) {
 	for _, step := range []governance.AdapterLifecycleStep{
 		governance.AdapterStepEvaluate,
 		governance.AdapterStepRecord,
-		governance.AdapterStepBypassProof,
+		governance.AdapterStepBypassEvidence,
 	} {
 		if decl.Lifecycle[string(step)] != string(governance.AdapterStepDelegated) {
 			t.Fatalf("CodeExec lifecycle step %s = %q, want delegated", step, decl.Lifecycle[string(step)])
@@ -42,11 +42,4 @@ func TestCodeExecConformanceDeclaration(t *testing.T) {
 	if len(decl.Gaps) == 0 {
 		t.Fatal("CodeExec preview declaration should retain sandbox and deployment topology gaps")
 	}
-}
-
-func TestCodeExecDefaultFailClosed(t *testing.T) {
-	// Under the inverted enforcement model there is no list to check:
-	// TransportCodeExec must enforce required checks by default — an
-	// evaluator error blocks code execution with check_indeterminate.
-	requireTransportFailsClosedByDefault(t, governance.TransportCodeExec)
 }

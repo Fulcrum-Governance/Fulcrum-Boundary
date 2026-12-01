@@ -28,7 +28,7 @@ var (
 	currentReleaseAnchor     = regexp.MustCompile("(?m)^Current release: `(v[0-9]+\\.[0-9]+\\.[0-9]+)`")
 	publishedReleaseAnchor   = regexp.MustCompile("(?m)^Published release: `(v[0-9]+\\.[0-9]+\\.[0-9]+)`$")
 	currentReleaseDateAnchor = regexp.MustCompile("(?m)^Current release date: `([0-9]{4}-[0-9]{2}-[0-9]{2})`$")
-	publicInstallSmokeAnchor = regexp.MustCompile(`The founder-controlled public-install smoke passed on ([0-9]{4}-[0-9]{2}-[0-9]{2})\.`)
+	publicInstallSmokeAnchor = regexp.MustCompile(`The public install smoke passed on ([0-9]{4}-[0-9]{2}-[0-9]{2})[ .]`)
 	stalePublicInstallSmoke  = regexp.MustCompile("(?i)public-install smoke(?: against the published `v[0-9]+\\.[0-9]+\\.[0-9]+` channels)? has not run")
 
 	// Canonical, copy-pasteable install / version references that must track the
@@ -196,31 +196,61 @@ func TestNoPrePublicationConditionals(t *testing.T) {
 func TestPublishedMarketplaceTruthIsCurrent(t *testing.T) {
 	root := repoRoot(t)
 	releaseTruth := read(t, root, "docs/RELEASE_TRUTH_PUBLIC.md")
-	current := oneAnchor(t, "current release target", currentReleaseAnchor, releaseTruth)
+	current := oneAnchor(t, "current release", currentReleaseAnchor, releaseTruth)
 	publishedStart := strings.Index(releaseTruth, "## Published "+current+" release")
 	baselineStart := strings.Index(releaseTruth, "## Published baseline before "+current+":")
 	if publishedStart == -1 || baselineStart == -1 || publishedStart >= baselineStart {
 		t.Fatal("docs/RELEASE_TRUTH_PUBLIC.md: published-release section must precede its historical baseline")
 	}
+	currentSection := releaseTruth[publishedStart:baselineStart]
 
+	// The public boundary-plugins repository was updated and validated for the
+	// current release; the current section and README must carry those executed
+	// facts. Each earlier release's own validation record must stay intact.
 	const (
+		currentCommit     = "487082d7c39bb8a81f19e758ee5c853321c5e1e3"
+		currentClaude     = "Claude Code `2.1.318`"
 		publicRepo        = "https://github.com/Fulcrum-Governance/boundary-plugins"
 		marketplaceAdd    = "/plugin marketplace add fulcrum-governance/boundary-plugins"
 		pluginInstall     = "/plugin install boundary@boundary-plugins"
 		marketplaceAddCLI = "claude plugin marketplace add Fulcrum-Governance/boundary-plugins --scope user"
 		pluginInstallCLI  = "claude plugin install boundary@boundary-plugins --scope user --yes"
-		claudeVersion     = "Claude Code `2.1.258`"
-		releaseCommit     = "8a5762888be8404f8a4a0e64a2ad6206667b71b6"
 	)
+	validatedReleases := []struct {
+		release string
+		commit  string
+		claude  string
+	}{
+		{"v0.14.0", "a64f4f67c22e1416a4a20fdeb4b3c2d54af44379", "Claude Code `2.1.318`"},
+		{"v0.13.1", "8a5762888be8404f8a4a0e64a2ad6206667b71b6", "Claude Code `2.1.258`"},
+	}
+	validatedSections := make([]string, 0, len(validatedReleases))
+	floor := baselineStart
+	for _, validated := range validatedReleases {
+		start := strings.Index(releaseTruth, "## Published "+validated.release+" release")
+		end := strings.Index(releaseTruth, "## Published baseline before "+validated.release+":")
+		if start == -1 || end == -1 || start >= end || start < floor {
+			t.Fatalf("docs/RELEASE_TRUTH_PUBLIC.md: the %s published record must remain intact beneath the current release", validated.release)
+		}
+		floor = end
+		validatedSections = append(validatedSections, releaseTruth[start:end])
+	}
+
+	for _, want := range []string{publicRepo, "marketplace repository was updated for `" + current + "`", currentClaude, currentCommit, marketplaceAddCLI, pluginInstallCLI, "installed plugin reported version `" + strings.TrimPrefix(current, "v") + "`"} {
+		if !strings.Contains(currentSection, want) {
+			t.Errorf("docs/RELEASE_TRUTH_PUBLIC.md current release section is missing executed marketplace validation fact %q", want)
+		}
+	}
 	activeSurfaces := map[string]string{
 		"README.md": read(t, root, "README.md"),
-		"docs/RELEASE_TRUTH_PUBLIC.md current release": releaseTruth[publishedStart:baselineStart],
+		"docs/RELEASE_TRUTH_PUBLIC.md current release": currentSection,
+	}
+	for i, validated := range validatedReleases {
+		activeSurfaces["docs/RELEASE_TRUTH_PUBLIC.md "+validated.release+" release"] = validatedSections[i]
 	}
 	for name, body := range activeSurfaces {
-		for _, want := range []string{publicRepo, claudeVersion, releaseCommit} {
-			if !strings.Contains(body, want) {
-				t.Errorf("%s is missing current marketplace publication fact %q", name, want)
-			}
+		if !strings.Contains(body, publicRepo) {
+			t.Errorf("%s is missing the public marketplace repository %q", name, publicRepo)
 		}
 		bodyLower := strings.ToLower(body)
 		for _, stale := range staleMarketplaceAvailability {
@@ -230,15 +260,16 @@ func TestPublishedMarketplaceTruthIsCurrent(t *testing.T) {
 		}
 	}
 	readme := activeSurfaces["README.md"]
-	for _, want := range []string{marketplaceAdd, pluginInstall} {
+	for _, want := range []string{marketplaceAdd, pluginInstall, currentClaude, currentCommit, "pinned to `" + current + "`"} {
 		if !strings.Contains(readme, want) {
-			t.Errorf("README.md is missing copy-pasteable marketplace instruction %q", want)
+			t.Errorf("README.md is missing marketplace fact %q", want)
 		}
 	}
-	releaseSection := activeSurfaces["docs/RELEASE_TRUTH_PUBLIC.md current release"]
-	for _, want := range []string{marketplaceAddCLI, pluginInstallCLI} {
-		if !strings.Contains(releaseSection, want) {
-			t.Errorf("docs/RELEASE_TRUTH_PUBLIC.md is missing executed marketplace validation command %q", want)
+	for i, validated := range validatedReleases {
+		for _, want := range []string{validated.claude, validated.commit, marketplaceAddCLI, pluginInstallCLI} {
+			if !strings.Contains(validatedSections[i], want) {
+				t.Errorf("docs/RELEASE_TRUTH_PUBLIC.md %s section is missing executed marketplace validation fact %q", validated.release, want)
+			}
 		}
 	}
 }
@@ -258,7 +289,7 @@ func trackedMarkdownSurfaces(root string) (map[string]bool, error) {
 func TestPublishedReleaseTruthIsInternallyConsistent(t *testing.T) {
 	root := repoRoot(t)
 	releaseTruth := read(t, root, "docs/RELEASE_TRUTH_PUBLIC.md")
-	current := oneAnchor(t, "current release target", currentReleaseAnchor, releaseTruth)
+	current := oneAnchor(t, "current release", currentReleaseAnchor, releaseTruth)
 	published := oneAnchor(t, "published release", publishedReleaseAnchor, releaseTruth)
 	releaseDate := oneAnchor(t, "current release date", currentReleaseDateAnchor, releaseTruth)
 	if published != current {
@@ -281,6 +312,27 @@ func TestPublishedReleaseTruthIsInternallyConsistent(t *testing.T) {
 	}
 	assertInstallRefsEqual(t, "docs/RELEASE_TRUTH_PUBLIC.md published-release section", publishedSection, published)
 
+	// Earlier published records stay intact beneath the current one, newest
+	// first: v0.14.0, then v0.13.1.
+	const prior = "v0.14.0"
+	floor := baselineStart
+	for _, earlier := range []string{prior, "v0.13.1"} {
+		start := strings.Index(releaseTruth, "## Published "+earlier+" release")
+		end := strings.Index(releaseTruth, "## Published baseline before "+earlier+":")
+		if start == -1 || end == -1 || start >= end || start < floor {
+			t.Fatalf("docs/RELEASE_TRUTH_PUBLIC.md: the published %s record must remain intact beneath the current release", earlier)
+		}
+		floor = end
+		section := releaseTruth[start:end]
+		if !strings.Contains(section, "The annotated root tag object") ||
+			!strings.Contains(section, "(`refs/tags/"+earlier+"`)") ||
+			!strings.Contains(section, "(`refs/tags/verify-witnessed/"+earlier+"`)") ||
+			!strings.Contains(section, "both peel to the approved release commit") {
+			t.Fatalf("docs/RELEASE_TRUTH_PUBLIC.md: the published %s section must keep both actual tag refs and the peel statement", earlier)
+		}
+		assertInstallRefsEqual(t, "docs/RELEASE_TRUTH_PUBLIC.md published "+earlier+" section", section, earlier)
+	}
+
 	citation := read(t, root, "CITATION.cff")
 	if !strings.Contains(citation, `version: "`+strings.TrimPrefix(published, "v")+`"`) {
 		t.Fatalf("CITATION.cff must match published release version %s", published)
@@ -291,7 +343,7 @@ func TestPublishedReleaseTruthIsInternallyConsistent(t *testing.T) {
 
 	changelog := read(t, root, "CHANGELOG.md")
 	releaseHeading := "## [" + strings.TrimPrefix(published, "v") + "] - " + releaseDate
-	releaseLink := "[" + strings.TrimPrefix(published, "v") + "]: https://github.com/Fulcrum-Governance/Fulcrum-Boundary/compare/v0.13.0..." + published
+	releaseLink := "[" + strings.TrimPrefix(published, "v") + "]: https://github.com/Fulcrum-Governance/Fulcrum-Boundary/compare/" + prior + "..." + published
 	if !strings.Contains(changelog, releaseHeading) || !strings.Contains(changelog, releaseLink) {
 		t.Fatalf("CHANGELOG.md must carry the %s published-release heading and compare link", published)
 	}
@@ -301,18 +353,18 @@ func TestPublishedReleaseTruthIsInternallyConsistent(t *testing.T) {
 
 	releaseNotes := read(t, root, "docs/releases/"+published+".md")
 	normalizedReleaseNotes := strings.Join(strings.Fields(strings.ReplaceAll(releaseNotes, "\n>", "\n")), " ")
-	normalizedReleaseTruth := strings.Join(strings.Fields(releaseTruth), " ")
+	normalizedPublishedSection := strings.Join(strings.Fields(publishedSection), " ")
 	if !strings.Contains(normalizedReleaseNotes, "**Published release — "+releaseDate+".**") ||
 		!strings.Contains(normalizedReleaseNotes, "not a draft or prerelease") {
 		t.Fatalf("docs/releases/%s.md must identify the public release state", published)
 	}
-	truthSmokeDate := oneAnchor(t, "public release-truth smoke date", publicInstallSmokeAnchor, normalizedReleaseTruth)
+	truthSmokeDate := oneAnchor(t, "public release-truth smoke date", publicInstallSmokeAnchor, normalizedPublishedSection)
 	notesSmokeDate := oneAnchor(t, "current release-note smoke date", publicInstallSmokeAnchor, normalizedReleaseNotes)
 	if truthSmokeDate != notesSmokeDate {
 		t.Fatalf("public-install smoke date differs between release truth (%s) and current release notes (%s)", truthSmokeDate, notesSmokeDate)
 	}
 	for surface, body := range map[string]string{
-		"docs/RELEASE_TRUTH_PUBLIC.md": normalizedReleaseTruth,
+		"docs/RELEASE_TRUTH_PUBLIC.md": strings.Join(strings.Fields(releaseTruth), " "),
 		"current release notes":        normalizedReleaseNotes,
 	} {
 		if stalePublicInstallSmoke.MatchString(body) {

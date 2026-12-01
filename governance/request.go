@@ -172,11 +172,15 @@ type CheckFailure struct {
 
 // GovernanceDecision is the canonical output of the governance pipeline.
 type GovernanceDecision struct {
-	RequestID      string        `json:"request_id"`
-	Action         string        `json:"action"` // allow, deny, warn, escalate, require_approval, check_indeterminate
-	Reason         string        `json:"reason"`
-	PolicyID       string        `json:"policy_id,omitempty"`
-	MatchedRule    string        `json:"matched_rule,omitempty"`
+	RequestID   string `json:"request_id"`
+	Action      string `json:"action"` // allow, deny, warn, escalate, require_approval, check_indeterminate
+	Reason      string `json:"reason"`
+	PolicyID    string `json:"policy_id,omitempty"`
+	MatchedRule string `json:"matched_rule,omitempty"`
+	// MatchedRules names every static rule that matched the request, in
+	// policy order. MatchedRule is the one that decided, when a static rule
+	// decided.
+	MatchedRules   []string      `json:"matched_rules,omitempty"`
 	PolicyFile     string        `json:"policy_file,omitempty"`
 	GatewayVersion string        `json:"gateway_version,omitempty"`
 	TrustScore     float64       `json:"trust_score"`
@@ -196,6 +200,11 @@ type GovernanceDecision struct {
 	// remains allow-compatible the transport is explicitly non-enforcing and
 	// Check is the recorded would-have-blocked result.
 	Check *CheckFailure `json:"check,omitempty"`
+
+	// trustCountableDespiteCheck marks a deny that stood on a cleanly evaluated
+	// rule while a sibling rule faulted (Check recorded). Such a deny still
+	// feeds the trust backend; other checked decisions do not.
+	trustCountableDespiteCheck bool
 }
 
 // Allowed returns true if the decision permits execution.

@@ -6,10 +6,114 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Changed
+
+- **Go 1.26.11 toolchain.** CI, release builds and every module now pin Go
+  1.26.11 for stdlib advisory GO-2026-6859 (`net/http`).
+- **Command classifier recognizes routine shell utilities.** `cd`, `true`,
+  `false`, `:`, `sleep`, `test`, `[`, `wc`, `stat`, `du`, `which`, `ps`,
+  `pgrep`, `lsof`, `diff`, `cut`, `tr`, `seq`, `uptime`, `basename`,
+  `dirname`, `shasum`, `sha256sum`, `md5`, plain `rg` searches and
+  `sed -n <range>p` now classify as C0 instead of the C7 catch-all, and
+  `mkdir` as C1. `rg` flags that run another program (`--pre`,
+  `--hostname-bin`, `-z`) and every other `sed` shape stay C7.
+  Secret-shaped arguments still escalate to C6.
+- **A `NAME=value` prefix before a command now requires review (C7)**,
+  because it can make a read-only command load or run something else
+  (`LD_PRELOAD=x ls`, `RIPGREP_CONFIG_PATH=x rg p`). Before this change the
+  prefix was dropped and the command's own class applied. `LANG`, `LC_*`,
+  `TZ`, `NO_COLOR`, `FORCE_COLOR`, `CI` and `COLUMNS` are exempt. Variables
+  already set in the environment, or set by a bare assignment earlier on the
+  line, are not inspected.
+- **`/opt/homebrew/bin` is matched by base name**, alongside `/bin`,
+  `/usr/bin`, `/usr/local/bin`, `/sbin` and `/usr/sbin`. Commands invoked by
+  any other path still take the catch-all. This applies only to commands
+  routed through the Command Boundary hook or CLI.
+
+## [0.14.1] - 2026-11-05
+
+Release notes: `docs/releases/v0.14.1.md`. This
+patch fixes one defect in the offline witnessed-log verifier and changes no
+enforcement behavior. Boundary decides before execution only for actions
+forced through a governed Boundary route; every entry below applies only to
+the offline verification of records those routed decisions produced. MCP
+remains the only production adapter. Decision records remain integrity-only
+evidence: hash-verifiable, not signed receipts, and Boundary does not emit
+`proved` decisions.
+
+### Fixed
+
+- implemented: `verify-witnessed` accepts every member of the decision-record
+  schema. At `v0.14.0` its record type omitted `request_id`, `check`
+  (`stage`, `class`, `category`, `cause`), and the schema_version "2"
+  route-context members `adapter_id`, `route_id`, `topology_profile`, and
+  `execution_claim` (`upstream_called`, `executed`, `source`), so its strict
+  decoder rejected a witnessed-bundle record carrying any of them and the
+  bundle failed `decision_record_integrity` and `manifest:decisions.jsonl`
+  offline. Every decision record from the production MCP route carries
+  `request_id` (`adapters/mcp/adapter.go` sets it on every request), so this
+  affected effectively every real witnessed bundle. The record type now
+  mirrors `governance.DecisionRecordV1` exactly, `decision_hash` is recomputed
+  over all members, and `schema_version` "1" and "2" are accepted.
+- implemented: the `verify-witnessed` record decoder applies the same
+  member-level ingest rules as `governance.DecodeDecisionRecord`: case-folded
+  duplicate-member rejection at every depth, closed exact-case member sets for
+  the record, `check`, and `execution_claim`, and trailing-data rejection.
+  It remains stricter than that decoder on inputs Boundary never emits (JSON
+  `null` members, missing nested required members, invalid UTF-8, non-canonical
+  timestamps, malformed hashes, unknown decision modes, unpaired signature
+  members); see `docs/releases/v0.14.1.md`. Most of those rules predate this
+  release. Rejection classes are used by the tests; the CLI reports pass or
+  fail per check.
+
+### Tested
+
+- tested: `verify-witnessed` pins a byte-for-byte copy of the decision-record
+  conformance corpus (`verify-witnessed/testdata/verifier-vectors`) and
+  `TestConformanceVectors` runs every vector against its manifest verdict.
+- tested: new root-module tests fail when the pinned corpus differs from
+  `tests/conformance/testdata/verifier-vectors`, when the member set,
+  `omitempty` flags, or nested objects of the `verify-witnessed` record type
+  differ from `governance.DecisionRecordV1`, or when its accepted
+  `decision_mode` and `schema_version` values differ from the `governance`
+  constants, so a record field, mode, or schema version added without a
+  verifier update turns CI red.
+- tested: the conformance corpus gains vectors for every `decision_mode`
+  value, a signed record, and a record carrying every optional member
+  (`v1_mode_classified`, `v1_mode_proved`, `v1_mode_human_approved`,
+  `v1_signed_record`, `v2_all_members`); integrity-only fixtures.
+- tested: `TestWitnessedBundleWithEveryRecordMember` runs a complete witnessed
+  bundle holding `request_id`, `check`, route-context, and signature records
+  through `verify-witnessed` and requires every check to pass; it fails on the
+  `v0.14.0` verifier code.
+
+### Docs
+
+- docs: `docs/releases/v0.14.1.md` records the known issue in `v0.14.0`. `boundary verify-record` and the Go,
+  Python, TypeScript, and Rust record verifiers are unaffected.
+
+## [0.14.0] - 2026-11-05
+
+Release notes: `docs/releases/v0.14.0.md`. Boundary decides before execution
+only for actions forced through a governed Boundary route; every entry below
+applies only to those routed actions. MCP remains the only production adapter.
+Each entry is labeled implemented (behavior change, with tests), tested
+(test, CI, or evidence coverage only), refactor (no behavior change), or docs.
+
 ### Added
 
-- **CodeExec named sandbox boundary (preview adapter gap BND-CODE-001).**
-  `adapters/codeexec` gains a `Sandbox` interface with a hardened OCI
+- implemented: `boundary serve` writes a verify-record decision record for
+  each routed decision, on by default; `--record-dir`, `server.record_dir`,
+  `--no-records`, `server.records` (#266).
+- implemented: `boundary serve --dry-run` and `security.dry_run` (#265);
+  dry-run lets a would-be `deny` or `check_indeterminate` through, so it is
+  not for routes where enforcement is required.
+- implemented: required-check failures classified `check_indeterminate`
+  (ADR-047) in the shared pipeline (#226).
+- implemented: strict, identical ingest across all four decision-record
+  verifiers (#228).
+- implemented: **CodeExec named sandbox boundary (preview adapter gap BND-CODE-001).**
+  `adapters/codeexec` gains a `Sandbox` interface with a restricted OCI
   `container` implementation (`--network none`, read-only rootfs,
   size-limited tmpfs `/tmp`, non-root UID, dropped capabilities,
   `no-new-privileges`, pids/memory/CPU limits, wall-clock timeout, optional
@@ -22,7 +126,54 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   host-path reads, pids containment, and timeout kill; they run in a new
   `codeexec-sandbox` CI job on ubuntu-latest. Adapter status stays
   `preview`; deployment bypass controls are documented in
-  `docs/deployment/codeexec-bypass-proofing.md`.
+  `docs/deployment/codeexec-bypass-evidence.md`.
+
+### Changed
+
+- implemented: the most restrictive matching static rule decides, so a warn
+  no longer masks a deny (#264).
+- implemented: CLI, CodeExec, and the Secure GitHub MCP route report the
+  verdict that blocked the call (#271, #273).
+- implemented: `find -exec`/`xargs` forwarding classified on the
+  `command run` argv path (FUL-653, #250).
+
+### Fixed
+
+- implemented: release builds and CI use Go 1.26.10 for stdlib advisory
+  GO-2026-6809 (`crypto/x509`); `verify-witnessed` requires Go 1.26.10.
+- implemented: policy-evaluation faults and the nil-evaluator fallback return
+  `check_indeterminate` (FUL-732, #252); a nil pipeline returns
+  `check_indeterminate` (#272); a static rule action the pipeline would skip
+  fails closed (#270).
+- implemented: a warn no longer lowers an agent's trust score (#261).
+- implemented: unknown rule actions rejected at load in the legacy shape
+  (#263).
+- implemented: Secure GitHub fallback decision record carries the check
+  context (#274).
+- implemented: hook classifies absolute-path commands by trusted bin dirs
+  (#224, #232).
+- implemented: live evidence index recomputes the transcript digest from disk
+  (FUL-708, #240).
+- refactor: unreachable adapter `Evaluate` error branches removed (#275).
+
+### Tests and CI
+
+- tested: one ADR-047 parity table for every adapter and both executors
+  (#268, #269, #276).
+- tested: `cli-reference-v1` bypass reference topology and CI evidence job
+  (#227).
+- tested: Managed Agents conformance driver, stub mode only; adapter stays
+  preview (#231).
+- tested: A2A mock-upstream tests (#223); test-suite cleanup (#253-#260);
+  CI and dependency pins (#209, #214, #215, #220, #221, #225, #230, #233,
+  #235, #236, #239).
+
+### Documentation
+
+- docs: audit delivery wording (#277); Claims Lock wording passes
+  (#234, #237, #238, #241, #242, #243, #262); warn shown executing in the
+  README diagram (#267); `docs/proofs/` reference copy (#279); links
+  repointed away from repos going private (#278).
 
 ## [0.13.1] - 2026-09-02
 
@@ -192,11 +343,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   Fulcrum — today's witnesses remain Fulcrum-operated, on separate
   infrastructure. See `verify-witnessed/README.md`.
 
-- Secure GitHub bypass-proof ladder (L0-L3) and a fail-closed deployment
-  bypass-proof packet that records operator-owned live evidence (L1) and
+- Secure GitHub bypass probe ladder (L0-L3) and a fail-closed deployment
+  bypass evidence packet that records operator-owned live evidence (L1) and
   operator-attested deployment-topology denials (L2). Reaching L2 is an internal
-  production-candidate gate; it does not make Secure GitHub production, does not
-  prove the deployment is bypass-proof, and Secure GitHub stays preview.
+  production-candidate gate; it does not make Secure GitHub production or prove
+  deployment bypass resistance, and Secure GitHub stays preview.
+  Boundary decides before execution only for actions forced through a governed Boundary route.
 
 - Add the `proof-receipt-v0.1` sidecar: checker-validated budget and
   static-privilege invariant lines bound to a decision record by `decision_hash`.
@@ -327,7 +479,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   protocol (`governance/trust_redis_codec_test.go`), covering encode/decode
   edges, partial-read boundaries, and malformed-input error paths.
 - `docs/ADAPTER_PRODUCTION_BAR.md`: contributor-facing guide explaining the
-  mechanical bar (lifecycle steps, bypass-proof delegation, fail-closed
+  mechanical bar (lifecycle steps, bypass evidence delegation, fail-closed
   transports, on-disk test evidence) and the process for advancing an adapter
   from `preview` to `production`, with a worked `mcp`-vs-`webhook` example.
 - Standalone TypeScript (`verifiers/typescript/`) and Rust (`verifiers/rust/`)
@@ -667,7 +819,7 @@ train; no preview surface is upgraded to production.
 - Release truth reconciliation report tying claims, adapter maturity, changelog, README, and launch truth freeze to current repo evidence.
 - Adapter readiness matrix and release checklist linking claims and readiness gates.
 - Production MCP JSON-RPC proxy path with governed forwarding, response metadata, tools/list filtering, batch handling, and lifecycle tests.
-- Preview Managed Agents adapter with policy-driven tool confirmations, per-thread budget and trust tracking, and credential-bound bypass proofing docs.
+- Preview Managed Agents adapter with policy-driven tool confirmations, per-thread budget and trust tracking, and credential-bound bypass evidence docs.
 - Preview A2A governed lifecycle adapter with protocol snapshot, denial shaping, governed forwarding, response inspection, governance metadata, and fail-closed handling for malformed or unsupported mandatory fields.
 - Preview CLI governed command execution lifecycle with deny-before-execute behavior, `os/exec` forwarding, decision records, metadata, and direct-shell bypass limitation coverage.
 - Preview CodeExec governed execution lifecycle with policy-gated forwarding, explicit execution-boundary metadata, sandbox-policy denials, output inspection, and direct-execution bypass limitation coverage.
@@ -695,7 +847,7 @@ train; no preview surface is upgraded to production.
 ### Added
 
 - `boundary` CLI with `serve`, `demo`, `verify`, `doctor`, and `audit` subcommands.
-- MCP Safety Gateway Docker demo with bypass-resistant network topology.
+- MCP Safety Gateway Docker demo with network topology that removes the direct path to the MCP server.
 - YAML policy loading from configuration files.
 - Structured decision records with `matched_rule`, `policy_file`, and `gateway_version` fields.
 - Six transport adapters: MCP, CLI, CodeExec, gRPC, Webhook, and A2A (experimental).
@@ -731,7 +883,9 @@ Initial public release of the project now known as Fulcrum Boundary.
 
 ---
 
-[Unreleased]: https://github.com/Fulcrum-Governance/Fulcrum-Boundary/compare/v0.13.1...HEAD
+[Unreleased]: https://github.com/Fulcrum-Governance/Fulcrum-Boundary/compare/v0.14.1...HEAD
+[0.14.1]: https://github.com/Fulcrum-Governance/Fulcrum-Boundary/compare/v0.14.0...v0.14.1
+[0.14.0]: https://github.com/Fulcrum-Governance/Fulcrum-Boundary/compare/v0.13.1...v0.14.0
 [0.13.1]: https://github.com/Fulcrum-Governance/Fulcrum-Boundary/compare/v0.13.0...v0.13.1
 [0.13.0]: https://github.com/Fulcrum-Governance/Fulcrum-Boundary/compare/v0.12.0...v0.13.0
 [0.12.0]: https://github.com/Fulcrum-Governance/Fulcrum-Boundary/compare/v0.11.0...v0.12.0

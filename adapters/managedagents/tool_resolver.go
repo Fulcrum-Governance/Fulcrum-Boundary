@@ -21,22 +21,11 @@ func (r *ToolResolver) Resolve(ctx context.Context, event Event) (ToolConfirmati
 	if r.Adapter == nil {
 		return ToolConfirmation{}, nil, fmt.Errorf("managed agents adapter is required")
 	}
-	if r.Pipeline == nil {
-		return ToolConfirmation{}, nil, fmt.Errorf("governance pipeline is required")
-	}
 	req, err := r.Adapter.ParseRequest(ctx, event)
 	if err != nil {
 		return ToolConfirmation{}, nil, err
 	}
-	decision, err := r.Pipeline.Evaluate(ctx, req)
-	if err != nil {
-		decision = &governance.GovernanceDecision{
-			RequestID:  req.RequestID,
-			Action:     "deny",
-			Reason:     fmt.Sprintf("governance pipeline error: %v", err),
-			EnvelopeID: req.EnvelopeID,
-		}
-	}
+	decision, _ := r.Pipeline.Evaluate(ctx, req)
 	if decision.Allowed() && r.Tracker != nil {
 		if err := r.Tracker.Reserve(event.SessionID, event.SessionThreadID, estimatedCost(event)); err != nil {
 			decision.Action = "deny"

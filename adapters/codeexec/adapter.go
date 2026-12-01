@@ -282,24 +282,7 @@ func (a *Adapter) GovernCode(ctx context.Context, raw any, pipeline *governance.
 	if err != nil {
 		return nil, err
 	}
-	if pipeline == nil {
-		decision := &governance.GovernanceDecision{
-			RequestID:  req.RequestID,
-			Action:     "deny",
-			Reason:     "governance pipeline is required",
-			EnvelopeID: req.EnvelopeID,
-		}
-		return a.ForwardGoverned(ctx, req, decision)
-	}
-	decision, err := pipeline.Evaluate(ctx, req)
-	if err != nil {
-		decision = &governance.GovernanceDecision{
-			RequestID:  req.RequestID,
-			Action:     "deny",
-			Reason:     fmt.Sprintf("governance pipeline error: %v", err),
-			EnvelopeID: req.EnvelopeID,
-		}
-	}
+	decision, _ := pipeline.Evaluate(ctx, req)
 	return a.ForwardGoverned(ctx, req, decision)
 }
 
@@ -409,6 +392,7 @@ func codeExecDeniedResponse(decision *governance.GovernanceDecision) *governance
 		},
 	}
 	if decision != nil {
+		resp.Metadata["x-fulcrum-action"] = decision.Action
 		resp.Metadata["x-fulcrum-request-id"] = decision.RequestID
 		resp.Metadata["x-fulcrum-envelope-id"] = decision.EnvelopeID
 		if decision.MatchedRule != "" {

@@ -3,10 +3,33 @@ package commandboundary
 import (
 	"errors"
 	"path/filepath"
+	"regexp"
 	"strings"
 )
 
+// Classify classifies one already-split argv, including the commands it
+// forwards execution to (see forwardedClassification).
 func Classify(argv []string) (Classification, error) {
+	classification, err := classifyOwn(argv)
+	if err != nil {
+		return classification, err
+	}
+	class, risk, action, reason := classification.Class, classification.Risk, classification.RecommendedAction, classification.Reason
+	if forwarded, ok := forwardedClassification(argv); ok &&
+		actionSeverity(forwarded.RecommendedAction) > actionSeverity(action) {
+		class, risk, action = forwarded.Class, forwarded.Risk, forwarded.RecommendedAction
+		reason = "forwards execution to a command that is more restrictive: " + forwarded.Reason
+	}
+	classification.Class, classification.Risk, classification.RecommendedAction, classification.Reason = class, risk, action, reason
+	return classification, nil
+}
+
+// classifyOwn classifies argv by its own command word only, without looking at
+// forwarded payloads. The line decomposer uses it for each segment because the
+// decomposer already walks payloads itself under its depth cap; calling
+// Classify there would re-decompose every payload at each level and make
+// nested forwarding (`xargs xargs … sh`) exponential.
+func classifyOwn(argv []string) (Classification, error) {
 	if len(argv) == 0 || strings.TrimSpace(argv[0]) == "" {
 		return Classification{}, errors.New("command is required")
 	}
@@ -52,7 +75,7 @@ func classifyCommand(command string, args []string) (class Class, reason string)
 	if filepath.IsAbs(name) || strings.Contains(name, "/") {
 		cleaned := filepath.Clean(name)
 		dir := filepath.Dir(cleaned)
-		if dir == "/bin" || dir == "/usr/bin" || dir == "/usr/local/bin" || dir == "/sbin" || dir == "/usr/sbin" {
+		if dir == "/bin" || dir == "/usr/bin" || dir == "/usr/local/bin" || dir == "/opt/homebrew/bin" || dir == "/sbin" || dir == "/usr/sbin" {
 			name = filepath.Base(cleaned)
 		} else {
 			name = "" // Force unclassified catch-all
@@ -107,6 +130,19 @@ func classifyCommand(command string, args []string) (class Class, reason string)
 		return ClassObserveRead, "file content search"
 	case "date":
 		return classifyDate(args)
+	case "true", "false", ":", "sleep", "cd", "test", "[":
+		// No-ops and shell navigation touch only the shell's own state. A
+		// later segment (`cd x && rm y`) is still classified as itself.
+		return ClassObserveRead, "no-op or shell navigation"
+	case "wc", "stat", "du", "which", "ps", "pgrep", "lsof", "diff", "cut", "tr", "seq", "uptime",
+		"basename", "dirname", "shasum", "sha256sum", "md5":
+		return ClassObserveRead, "read-only inspection"
+	case "mkdir":
+		return ClassLocalFileWrite, "local directory creation"
+	case "rg":
+		return classifyRipgrep(args)
+	case "sed":
+		return classifySed(args)
 	case "boundary":
 		return classifyBoundary(args)
 	case "git":
@@ -145,6 +181,38 @@ func classifyDate(args []string) (class Class, reason string) {
 		}
 	}
 	return ClassObserveRead, "time observation"
+}
+
+// classifyRipgrep treats rg as a content search unless a flag makes it run
+// another program: --pre/--pre-glob (preprocessor), --hostname-bin, and
+// -z/--search-zip (external decompressors). A short-flag cluster containing
+// `z` escalates too, which over-escalates forms like `-tzig` on purpose.
+func classifyRipgrep(args []string) (class Class, reason string) {
+	for _, arg := range args {
+		if arg == "--pre" || strings.HasPrefix(arg, "--pre=") || strings.HasPrefix(arg, "--pre-glob") || strings.HasPrefix(arg, "--hostname-bin") || arg == "--search-zip" ||
+			(strings.HasPrefix(arg, "-") && !strings.HasPrefix(arg, "--") && strings.Contains(arg, "z")) {
+			return ClassPackageLifecycle, "unclassified command requires review"
+		}
+	}
+	return ClassObserveRead, "file content search"
+}
+
+// sedPrintRange is the only sed script recognized as a read: `Np` or `N,Mp`.
+var sedPrintRange = regexp.MustCompile(`^[0-9]+(,([0-9]+|\$))?p$`)
+
+// classifySed recognizes exactly `sed -n <range>p [file...]`. sed scripts can
+// write files (`w`), edit in place (`-i`), and on GNU sed run commands (`e`),
+// so every other shape keeps the catch-all.
+func classifySed(args []string) (class Class, reason string) {
+	if len(args) >= 2 && args[0] == "-n" && sedPrintRange.MatchString(args[1]) {
+		for _, arg := range args[2:] {
+			if strings.HasPrefix(arg, "-") {
+				return ClassPackageLifecycle, "unclassified command requires review"
+			}
+		}
+		return ClassObserveRead, "file read"
+	}
+	return ClassPackageLifecycle, "unclassified command requires review"
 }
 
 // classifyBoundary classifies an invocation of Boundary's own CLI — reached
@@ -479,4 +547,53 @@ func isObserveSubcommand(sub string) bool {
 	default:
 		return false
 	}
+}
+
+// forwardedClassification classifies the commands an argv hands execution to
+// from argument position, so `command run` (which classifies one argv, not a
+// shell line) governs `find -exec/-execdir/-ok/-okdir <cmd>` and wrapper
+// commands such as `xargs <cmd>` by the command they forward, not by the
+// forwarding utility's own class (FUL-653).
+//
+// It reuses the line decomposer's extraction (argumentCommands and
+// prefixInnerArgv in line.go) rather than a second parser, so the argv path and
+// the hook's line path agree on what is modeled. Only the payloads are
+// decomposed — never argv itself — because the decomposer classifies each
+// segment through Classify; each payload is strictly shorter than argv, so the
+// recursion terminates. A payload the decomposer cannot fully model floors the
+// result at require_approval (see aggregateOf).
+//
+// The same limits as line.go apply: `watch`, `parallel`, `make`, `ssh`, and an
+// interpreter's inline `-e`/`-c` program are not modeled here.
+func forwardedClassification(argv []string) (Classification, bool) {
+	normalized := append([]string(nil), argv...)
+	normalized[0] = trustedCommandName(strings.TrimSpace(normalized[0]))
+
+	payloads := argumentCommands(normalized)
+	if inner, ok := prefixInnerArgv(normalized); ok {
+		payloads = append(payloads, inner)
+	}
+	if len(payloads) == 0 {
+		return Classification{}, false
+	}
+	d := &lineDecomposer{parseable: true}
+	for _, payload := range payloads {
+		d.decomposeArgv(payload, 1, SegmentOriginArgumentCommand)
+	}
+	return aggregateOf(d.segments, d.parseable), true
+}
+
+// trustedCommandName mirrors classifyCommand's argv0 handling: an absolute path
+// under a standard system bin directory is matched by its base name, so
+// `/usr/bin/find -exec ...` is recognized as `find`.
+func trustedCommandName(command string) string {
+	name := strings.ToLower(command)
+	if filepath.IsAbs(name) || strings.Contains(name, "/") {
+		cleaned := filepath.Clean(name)
+		switch filepath.Dir(cleaned) {
+		case "/bin", "/usr/bin", "/usr/local/bin", "/opt/homebrew/bin", "/sbin", "/usr/sbin":
+			return filepath.Base(cleaned)
+		}
+	}
+	return name
 }
