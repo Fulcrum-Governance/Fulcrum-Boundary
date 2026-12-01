@@ -1346,3 +1346,77 @@ claims:
     gaps: []
     depends_on:
       - BND-CLAIM-HOOK-001
+
+  - id: BND-CLAIM-REVOKE-001
+    claim: "boundary serve re-hashes its policy directory before every evaluation and reloads it when the contents change, so a policy write applies to the next routed action; a failed or racing reload returns check_indeterminate and does not forward the call"
+    status: delivered
+    evidence:
+      tests:
+        - path: internal/boundarycli/revoke_test.go
+          assertion: "a revoke that lands after serve read its rules is enforced on the next request, a corrupt policy write blocks with check_indeterminate and nothing is forwarded, and a rename updates the recorded policy_file"
+      docs:
+        - path: docs/CLI_REFERENCE.md
+          section: "15A. Revoke Command"
+        - path: docs/BOUNDARY_SPEC.md
+          section: "2.4.1 Live policy and mid-task revocation"
+    public_language:
+      allowed:
+        - "boundary serve reloads its policy directory on the next routed evaluation after a policy write lands."
+        - "A failed or racing reload returns check_indeterminate and does not forward the call, and does not fall back to the previous rules."
+      forbidden:
+        - "live reload is a proved runtime guarantee"
+        - "revocation applies to every tool the agent can reach"
+        - "a reload cannot be raced"
+    gaps: []
+    depends_on: []
+
+  - id: BND-CLAIM-REVOKE-002
+    claim: "boundary revoke --agent <id> writes an agent-scoped deny rule (revoked:<id>) into the policy directory so that agent's next routed action on boundary serve, a request queued before the revoke, and a retry of an earlier allowed call are each denied and not forwarded; --lift removes the rule"
+    status: delivered
+    evidence:
+      tests:
+        - path: internal/boundarycli/revoke_test.go
+          assertion: "after revoke, the named agent's next, queued, and retried calls are denied with matched_rule revoked:agent-7, are not forwarded, and verify against the live policy directory; another agent stays allowed; --lift restores the agent"
+      docs:
+        - path: docs/CLI_REFERENCE.md
+          section: "15A. Revoke Command"
+        - path: docs/BOUNDARY_SPEC.md
+          section: "2.4.1 Live policy and mid-task revocation"
+    public_language:
+      allowed:
+        - "boundary revoke denies the named agent's next routed action on boundary serve. It does not undo an action that already ran."
+        - "On boundary serve, revocation matches the agent ID the request declares in X-Governance-Agent-ID. That header is not authenticated."
+        - "Run boundary serve --require-agent-id so a missing agent ID fails closed. That flag does not authenticate the header."
+      forbidden:
+        - "revoke authenticates the agent"
+        - "revoke stops actions that already ran"
+        - "revoke covers bypass paths"
+    gaps: []
+    depends_on:
+      - BND-CLAIM-REVOKE-001
+
+  - id: BND-CLAIM-REVOKE-003
+    claim: "When started with --policies DIR, the Claude Code hook and the Secure GitHub MCP route load DIR on every routed call, so boundary revoke --agent <id> denies that agent's next routed call on those routes; the hook bundle can only make a verdict stricter, and Secure GitHub blocks if a built-in rule is dropped or changed"
+    status: delivered
+    evidence:
+      tests:
+        - path: internal/boundarycli/hook_revoke_test.go
+          assertion: "after revoke, the hook denies the agent's next, queued, and retried routed Bash or edit calls, verifies the record against DIR, and a bundle that cannot be loaded denies regardless of failmode"
+        - path: internal/boundarycli/securegithub_revoke_test.go
+          assertion: "after revoke matching the route's --agent-id, the next, queued, and retried tool calls are denied before GitHub is called, and a directory that drops or changes a built-in rule blocks every call"
+      docs:
+        - path: docs/CLI_REFERENCE.md
+          section: "15A. Revoke Command"
+        - path: docs/BOUNDARY_SPEC.md
+          section: "2.4.1 Live policy and mid-task revocation"
+    public_language:
+      allowed:
+        - "On the Claude Code hook and Secure GitHub, boundary revoke reaches only routes started with --policies, and only the tools those routes already govern."
+        - "The hook and Secure GitHub remain preview. The ID on those routes comes from operator config, not from an unauthenticated request header."
+      forbidden:
+        - "revoke governs every Claude Code tool"
+        - "Secure GitHub is production"
+        - "the hook cannot be bypassed"
+    gaps: []
+    depends_on:
+      - BND-CLAIM-REVOKE-002
