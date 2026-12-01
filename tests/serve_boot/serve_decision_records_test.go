@@ -60,8 +60,11 @@ func assertVerifiableRecords(t *testing.T, bin, workDir string, extraArgs []stri
 	defer cancel()
 	// Kernel trust against a closed port: a call with an agent id cannot be
 	// checked and is check_indeterminate; calls without one skip trust.
+	// --allow-missing-agent-id is required for that matrix after the v0.15
+	// default that rejects a missing ID at the identity check.
 	args := append([]string{"serve", "--listen", addr, "--policies", policyDir, "--upstream", upstream.URL,
-		"--receipt-seed", seedFile, "--trust-mode", "kernel", "--trust-redis-url", "redis://127.0.0.1:1"}, extraArgs...)
+		"--receipt-seed", seedFile, "--trust-mode", "kernel", "--trust-redis-url", "redis://127.0.0.1:1",
+		"--allow-missing-agent-id"}, extraArgs...)
 	cmd := exec.CommandContext(ctx, bin, args...)
 	cmd.Dir = workDir
 	var stderr syncBuffer
