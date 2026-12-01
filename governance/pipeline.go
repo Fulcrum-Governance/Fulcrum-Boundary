@@ -447,6 +447,22 @@ func (p *Pipeline) Evaluate(ctx context.Context, req *GovernanceRequest) (*Gover
 		return decision, nil
 	}
 
+	// When the live bundle contains a revocation, a missing agent ID cannot
+	// be matched against revoked:<id>, so the request blocks even if
+	// RequireAgentID is off. The header is still not authenticated.
+	if req.AgentID == "" && HasRevocationRule(bundle.rules) {
+		p.markCheckFailure(decision, req, &CheckFailure{
+			Stage:    CheckStageIdentity,
+			Class:    CheckClassIdentity,
+			Category: FailureMissingIdentity,
+			Cause:    "agent identity is required because the policy bundle contains a revocation",
+		})
+		if !decision.Allowed() {
+			return decision, nil
+		}
+		trustState = TrustStateUnknown
+	}
+
 	// Stage 1: Trust Check
 	if p.requireAgentID && req.AgentID == "" {
 		p.markCheckFailure(decision, req, &CheckFailure{
