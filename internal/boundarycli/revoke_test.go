@@ -233,3 +233,35 @@ func TestLivePolicyRenameUpdatesRecordedPolicyFile(t *testing.T) {
 		t.Fatalf("after rename policy_file=%q, want restrictions.yaml", got)
 	}
 }
+
+// TestRevokeOnServe_MatchesCallerAssertedAgentID pins the current identity
+// behavior on boundary serve: revocation matches the agent ID the request
+// declares in X-Governance-Agent-ID. That header is not authenticated. A
+// revoked caller that omits the header, or sends a different ID, is not
+// matched by revoked:<id> and is forwarded. This test documents that
+// behavior; it is not a fix.
+func TestRevokeOnServe_MatchesCallerAssertedAgentID(t *testing.T) {
+	s := startLiveServe(t)
+	s.revoke(t, "--agent", "agent-7", "--reason", "approval withdrawn")
+
+	s.assertRevokedDeny(t, "matching declared id", toolCall("agent-7", "1"))
+
+	s.send(toolCall("agent-8", "2"))
+	if got := s.events.last(t).Action; got != "allow" {
+		t.Fatalf("different declared id: action=%q, want allow", got)
+	}
+	if s.upstream.Load() != 1 {
+		t.Fatalf("different declared id: upstream calls=%d, want 1", s.upstream.Load())
+	}
+
+	req := httptest.NewRequest(http.MethodPost, "/mcp", strings.NewReader(
+		`{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"create_issue","arguments":{"title":"t"}}}`))
+	req.Header.Set("Content-Type", "application/json")
+	s.send(req)
+	if got := s.events.last(t).Action; got != "allow" {
+		t.Fatalf("omitted agent id: action=%q matched_rule=%q, want allow (revocation does not match an empty id)", got, s.events.last(t).MatchedRule)
+	}
+	if s.upstream.Load() != 2 {
+		t.Fatalf("omitted agent id: upstream calls=%d, want 2; a missing header must not be treated as the revoked agent", s.upstream.Load())
+	}
+}

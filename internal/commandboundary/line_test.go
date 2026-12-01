@@ -643,19 +643,19 @@ func TestClassifyLineRejectsEmptyInput(t *testing.T) {
 	}
 }
 
-func TestClassifyLineReportsNoExecutableSegment(t *testing.T) {
+func TestClassifyLineInspectsBareAssignment(t *testing.T) {
 	got, err := ClassifyLine("FOO=bar")
 	if err != nil {
 		t.Fatalf("ClassifyLine returned error: %v", err)
 	}
-	if len(got.Segments) != 0 {
-		t.Fatalf("assignment-only line decomposed to %#v", got.Segments)
+	if len(got.Segments) != 1 || got.Segments[0].Command != "FOO=" || got.Segments[0].Class != ClassPackageLifecycle {
+		t.Fatalf("assignment-only line decomposed to %#v, want one C7 FOO= segment", got.Segments)
 	}
 	if got.Aggregate.RecommendedAction != ActionRequireApproval {
 		t.Fatalf("aggregate action = %s, want require_approval", got.Aggregate.RecommendedAction)
 	}
-	if got.RedactedCommandLine() != "(no decomposed command segment)" {
-		t.Fatalf("redacted command line = %q", got.RedactedCommandLine())
+	if strings.Contains(got.Segments[0].Segment, "bar") {
+		t.Fatalf("env segment leaked its value: %q", got.Segments[0].Segment)
 	}
 }
 
@@ -819,6 +819,9 @@ func TestClassifyLineEnvAssignmentPrefix(t *testing.T) {
 		{"preload before a read", "LD_PRELOAD=/tmp/x.so ls", ActionRequireApproval},
 		{"ripgrep config before a search", "RIPGREP_CONFIG_PATH=/tmp/rc rg TODO", ActionRequireApproval},
 		{"git ssh command before a read", "GIT_SSH_COMMAND=/tmp/x git status", ActionRequireApproval},
+		{"path assignment then a read", "PATH=./bin:$PATH; ls", ActionRequireApproval},
+		{"git ssh assignment then a read", "GIT_SSH_COMMAND=x; git status", ActionRequireApproval},
+		{"locale assignment then a read", "LC_ALL=C; ls", ActionAllow},
 		{"locale before a read", "LC_ALL=C ls", ActionAllow},
 		{"time zone before a read", "TZ=UTC ls", ActionAllow},
 		{"plain read", "ls", ActionAllow},
