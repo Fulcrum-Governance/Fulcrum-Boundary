@@ -6,7 +6,8 @@ name: Release
 #   1. runs the full `make release-check` gate;
 #   2. builds the universal static (CGO_ENABLED=0) matrix with goreleaser,
 #      publishes the GitHub release with SHA256SUMS, the evidence-bundle
-#      tarball, the container images, and pushes the Homebrew cask to
+#      tarball, the hook install script, the container images, and pushes the
+#      Homebrew cask to
 #      fulcrum-governance/homebrew-tap (requires the HOMEBREW_TAP_GITHUB_TOKEN
 #      repo secret: a token with write access to that tap repo);
 #   3. builds the native-cgo full-SQL-classifier binaries per runner and
@@ -238,6 +239,7 @@ jobs:
             dist/*.spdx.json
             dist/SHA256SUMS
             .release-extras/boundary-evidence.tar.gz
+            scripts/install-claude-code.sh
       - name: goreleaser snapshot dry-run (manual dispatch)
         if: needs.release-target.outputs.publish != 'true'
         uses: goreleaser/goreleaser-action@f06c13b6b1a9625abc9e6e439d9c05a8f2190e94 # v7.2.3
