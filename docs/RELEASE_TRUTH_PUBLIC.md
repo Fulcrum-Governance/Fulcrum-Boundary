@@ -1,14 +1,56 @@
 # Final Public Release Truth
 
-Date: 2026-11-05
+Date: 2026-12-01
 
 Branch: `main`
 
-Current release: `v0.14.1`
+Current release target: `v0.15.0`
 
-Current release date: `2026-11-05`
+Current release date: `2026-12-01`
 
-Published release: `v0.14.1`
+Release-stamp target: `v0.15.0` — **not published**
+
+## Release-stamp status — not published
+
+This branch contains the prospective `v0.15.0` release stamp, not a published
+release. The public release remains `v0.14.1` until both approved tags publish.
+Neither `v0.15.0` nor `verify-witnessed/v0.15.0` exists yet — as tag, release,
+or draft. Every command targeting `v0.15.0` is unavailable until then. No
+GitHub release, container, Homebrew cask update, plugin repository update,
+marketplace submission, or public-release status change is authorized by this
+release-stamp candidate.
+
+`v0.15.0` adds live policy reload and `boundary revoke` on `boundary serve`,
+extends that revoke path to the Claude Code hook and the Secure GitHub MCP
+route (both remain preview), makes `boundary serve` require
+`X-Governance-Agent-ID` by default (the header is not authenticated),
+tightens Command Boundary classification of routine utilities and
+`NAME=value` prefixes, and pins the Go toolchain to 1.26.11. MCP remains the
+only production adapter. Boundary decides before execution only for actions
+forced through a governed Boundary route. Decision records remain
+hash-verifiable for covered-field integrity only, and Boundary does not emit
+`proved` decisions. This stamp upgrades no claim on its own.
+
+Both proposed annotated tags must resolve to the same exact commit, after the
+candidate is merged and an operator gives explicit exact-commit and dual-tag
+approval. This document records no annotated-tag object IDs, release asset
+counts, checksums, image digests, Homebrew tap commits, attestations, module
+sums, or marketplace status for `v0.15.0`, because none of those artifacts
+exist yet. The `boundary-plugins` marketplace package remains pinned to the
+published `v0.14.1` release commit recorded below.
+
+The prospective `v0.15.0` install commands, unavailable until publication:
+
+```bash
+go install github.com/fulcrum-governance/fulcrum-boundary/cmd/boundary@v0.15.0
+go install github.com/Fulcrum-Governance/Fulcrum-Boundary/verify-witnessed@v0.15.0
+docker run --rm ghcr.io/fulcrum-governance/boundary:v0.15.0 selftest
+```
+
+## Published baseline before this release stamp: v0.14.1
+
+The published release surface is `v0.14.1`, reconciled below exactly as
+published. Nothing in the stamp section above changes it.
 
 ## Published v0.14.1 release
 
