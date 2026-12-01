@@ -515,7 +515,8 @@ Flags (transcribed from `boundary serve --help`):
 | `--config` | _(none)_ | Boundary runtime config file. |
 | `--trust-mode` | `disabled` | Trust mode: `disabled`, `standalone`, or `kernel`. |
 | `--trust-redis-url` | `redis://localhost:6379` | Redis URL for kernel trust mode. |
-| `--require-agent-id` | `false` | Deny protected adapter requests without agent identity. |
+| `--require-agent-id` | on (the flag is an explicit on) | Require an agent identity on protected adapter requests. This is the default in v0.15.0. |
+| `--allow-missing-agent-id` | `false` | Turn off the default agent-ID requirement and print a startup warning. If the loaded policy bundle contains any `revoked:` rule, a missing agent ID still returns `check_indeterminate` and is not forwarded. Cannot be combined with `--require-agent-id`. |
 | `--dry-run` | `false` | Record every deny and `check_indeterminate` with `dry_run: true` and let the call proceed. These calls do not change the agent's trust. `escalate` and `require_approval` still hold the call. Also set by `security.dry_run` in `--config`. |
 | `--receipt-seed` | _(unset)_ | Path to a 64-hex Ed25519 seed; when set, signs every emitted decision record (off by default). A missing/short/non-hex seed fails closed: error to stderr, exit 1, before the listener opens. See [docs/SIGNING.md](./SIGNING.md). |
 | `--record-dir` | `.boundary/serve` | Directory for decision records. Every decision is written as a single-record JSON object under `DIR/records/` that `boundary verify-record` accepts, plus `DIR/decision-records.jsonl`. A relative path resolves against the working directory. Also set by `server.record_dir` in `--config`. The directory is kept owner-only: a missing one is created `0700`; an existing one owned by the serve user that grants group or other access is changed to `0700`, with one startup line saying so; a symlink, a non-directory, or a directory owned by another user exits 1 before the listener opens, as does a directory that cannot be created. Record files are written `0600`. A record that cannot be written counts as an audit delivery failure and does not change the decision. Records have no retention or rotation yet. |
@@ -530,13 +531,14 @@ adapter lifecycle, bypass model, and policy shape.
 
 **Agent identity on this route is caller-declared.** `boundary serve` reads
 the agent ID from the `X-Governance-Agent-ID` header (or the legacy and
-`X-MCP-Agent-ID` aliases). It does not authenticate that value. Revocation
-targets the ID the route records, so a request that omits the header, or
-sends a different ID, is not matched by `revoked:<id>`. Run
-`serve --require-agent-id` so a missing ID fails closed. That flag still
-does not authenticate the header; it only rejects an absent one. This is a
-stop control for identified routes, not authentication. Identity binding is
-a separate, deferred track.
+`X-MCP-Agent-ID` aliases). It does not authenticate that value. A request
+that sends a different ID is not matched by `revoked:<id>`. A missing ID
+returns `check_indeterminate` by default and is not forwarded.
+`--allow-missing-agent-id` turns that default off and prints a startup
+warning; if the loaded bundle still contains any `revoked:` rule, a missing
+ID is `check_indeterminate`. Neither the default nor the flag authenticates
+the header. This is a stop control for identified routes, not
+authentication. Identity binding is a separate, deferred track.
 
 ## 14. Audit Command
 
@@ -642,14 +644,16 @@ The write is atomic (temp file, then rename). `--lift` removes the file.
 - **Identity on `boundary serve`:** revocation targets the agent ID the
   route records. On `boundary serve` that ID comes from the
   `X-Governance-Agent-ID` header (or the legacy and `X-MCP-Agent-ID`
-  aliases) and is not authenticated. A request that omits the header, or
-  sends a different ID, is not matched by `revoked:<id>`. Run
-  `boundary serve --require-agent-id` so a missing ID fails closed. That
-  flag still does not authenticate the header; it only rejects an absent
-  one. This is a stop control for identified routes, not authentication.
-  On the Claude Code hook and Secure GitHub, the ID comes from operator
-  config (`--agent-id` or the hook default), so the same header spoof
-  does not apply there.
+  aliases) and is not authenticated. A request that sends a different ID
+  is not matched by `revoked:<id>`. A missing ID returns
+  `check_indeterminate` by default and is not forwarded.
+  `--allow-missing-agent-id` turns that default off and prints a startup
+  warning; if the loaded bundle still contains any `revoked:` rule, a
+  missing ID is `check_indeterminate`. Neither the default nor the flag
+  authenticates the header. This is a stop control for identified routes,
+  not authentication. On the Claude Code hook and Secure GitHub, the ID
+  comes from operator config (`--agent-id` or the hook default), so the
+  same header spoof does not apply there.
 - **Scope:** routed actions only. Revocation covers what goes through
   `boundary serve`, the tools the hook routes, and the Secure GitHub route when
   it's started with `--policies`. It doesn't reach tools the hook doesn't

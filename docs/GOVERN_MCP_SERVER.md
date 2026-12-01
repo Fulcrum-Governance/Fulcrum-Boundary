@@ -118,6 +118,12 @@ the MCP proxy.) Point the client at the Boundary listen address instead of the
 upstream, and enforce at the network layer that the agent cannot reach the
 upstream directly — otherwise the direct path is an ungoverned bypass.
 
+Each client must send an `X-Governance-Agent-ID: <agent-id>` request header
+(set it in the client's MCP server `headers` config). From v0.15.0 a request
+without it returns `check_indeterminate` and is not forwarded. The header is
+not authenticated. `--allow-missing-agent-id` restores the old behavior and
+prints a warning.
+
 Full lifecycle and policy shape: [`docs/adapters/MCP.md`](adapters/MCP.md). The
 governed runtime profile that an installed `boundary mcp proxy` route binds to
 is the [Secure MCP profile](secure-mcp/README.md) (preview).

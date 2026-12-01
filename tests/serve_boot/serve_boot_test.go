@@ -224,6 +224,7 @@ func postMCP(t *testing.T, base, body string) []byte {
 		t.Fatalf("build request: %v", err)
 	}
 	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("X-Governance-Agent-ID", "agent-boot")
 
 	client := &http.Client{Timeout: 10 * time.Second}
 	resp, err := client.Do(req)

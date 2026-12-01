@@ -250,7 +250,7 @@ func newHelpFlagSet(name string, stderr io.Writer, help commandHelp) *flag.FlagS
 func runServe(args []string, stdout, stderr io.Writer) int {
 	fs := newHelpFlagSet("boundary serve", stderr, commandHelp{
 		Purpose: "Start the Boundary gateway that governs routed tools before privileged execution.",
-		Usage:   "boundary serve [--config FILE] [--listen ADDR] [--policies DIR] [--upstream URL|DSN] [--trust-mode MODE] [--require-agent-id] [--dry-run] [--receipt-seed FILE] [--record-dir DIR | --no-records]",
+		Usage:   "boundary serve [--config FILE] [--listen ADDR] [--policies DIR] [--upstream URL|DSN] [--trust-mode MODE] [--require-agent-id | --allow-missing-agent-id] [--dry-run] [--receipt-seed FILE] [--record-dir DIR | --no-records]",
 		Common: []string{
 			"boundary serve --policies ./policies/ --listen :8080",
 			"boundary serve --upstream http://localhost:9000/mcp",
@@ -268,6 +268,7 @@ func runServe(args []string, stdout, stderr io.Writer) int {
 			"--dry-run (or security.dry_run in --config) records every deny and check_indeterminate with dry_run=true and lets the call proceed, without changing the agent's trust. escalate and require_approval still hold the call: they route to approval, not to a deny.",
 			"Every decision is written as a record `boundary verify-record` accepts, under DIR/records/, plus DIR/decision-records.jsonl. DIR defaults to .boundary/serve in the working directory; --record-dir or server.record_dir overrides it. --no-records or server.records: false turns records off, leaving only the stdout audit log.",
 			"A signature proves who signed the record, not the verdict or that execution happened; key custody is the operator's (see docs/SIGNING.md).",
+			"An agent ID is required by default. --allow-missing-agent-id turns that off and prints a startup warning. If the loaded bundle contains a revoked: rule, a missing agent ID still returns check_indeterminate. The X-Governance-Agent-ID header is not authenticated.",
 		},
 	})
 	configPath := fs.String("config", "", "Boundary runtime config file")
@@ -276,7 +277,8 @@ func runServe(args []string, stdout, stderr io.Writer) int {
 	upstream := fs.String("upstream", "postgres://demo:demo@localhost:5432/demo?sslmode=disable", "upstream MCP HTTP URL or Postgres demo DSN")
 	trustMode := fs.String("trust-mode", "disabled", "trust mode: disabled, standalone, or kernel")
 	trustRedisURL := fs.String("trust-redis-url", "redis://localhost:6379", "Redis URL for kernel trust mode")
-	requireAgentID := fs.Bool("require-agent-id", false, "deny protected adapter requests without agent identity")
+	requireAgentID := fs.Bool("require-agent-id", false, "require an agent identity on protected adapter requests (this is the default; the flag is an explicit on)")
+	allowMissingAgentID := fs.Bool("allow-missing-agent-id", false, "do not reject requests that omit an agent identity; prints a startup warning. A revoked: rule in the loaded bundle still fails closed on a missing ID")
 	recordDir := fs.String("record-dir", defaultServeRecordDir, "directory for verify-record decision records, one per decision")
 	noRecords := fs.Bool("no-records", false, "do not write decision records; only the stdout audit log remains")
 	dryRun := fs.Bool("dry-run", false, "record would-be denies with dry_run=true and let the call proceed")
@@ -378,11 +380,20 @@ func runServe(args []string, stdout, stderr io.Writer) int {
 		recordDirNote = recorder.startupNote
 	}
 
+	requireAgent, err := resolveServeRequireAgentID(*requireAgentID, *allowMissingAgentID)
+	if err != nil {
+		fmt.Fprintf(stderr, "boundary serve: %v\n", err)
+		return 1
+	}
+	if *allowMissingAgentID {
+		fmt.Fprintln(stderr, allowMissingAgentIDWarning)
+	}
+
 	pipeline := newServePipeline(governance.PipelineConfig{
 		StaticPolicies:   policyResult.Rules,
 		PolicyBundleHash: policyHash,
 		PolicyDir:        *policyDir,
-		RequireAgentID:   *requireAgentID,
+		RequireAgentID:   requireAgent,
 		ReceiptSigner:    receiptSigner,
 		DryRun:           *dryRun,
 	}, trustBackend, auditor)
@@ -424,6 +435,18 @@ func runServe(args []string, stdout, stderr io.Writer) int {
 		return 1
 	}
 	return 0
+}
+
+// resolveServeRequireAgentID decides whether boundary serve requires an agent
+// ID. The default is required (breaking in v0.15.0). --allow-missing-agent-id
+// turns it off. --require-agent-id remains a compatible explicit on. The two
+// flags together are an error. A config file can only turn the requirement on,
+// never off: security.require_agent_id: false is the zero value and is ignored.
+func resolveServeRequireAgentID(explicitRequire, allowMissing bool) (bool, error) {
+	if explicitRequire && allowMissing {
+		return false, errRequireAndAllowMissingAgentID
+	}
+	return !allowMissing, nil
 }
 
 // newServePipeline is the pipeline `boundary serve` runs. PolicyDir makes the

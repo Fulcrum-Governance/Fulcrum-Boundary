@@ -86,7 +86,13 @@ func TestServe_DryRunRecordsTheDenyAndLetsTheCallProceed(t *testing.T) {
 				t.Fatalf("_meta.governance = %+v, want allow with dry_run=true; response=%s", g, resp)
 			}
 
-			batch, err := http.Post("http://"+addr, "application/json", strings.NewReader(`[{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"blocked_tool","arguments":{}}}]`))
+			batchReq, err := http.NewRequest(http.MethodPost, "http://"+addr, strings.NewReader(`[{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"blocked_tool","arguments":{}}}]`))
+			if err != nil {
+				t.Fatal(err)
+			}
+			batchReq.Header.Set("Content-Type", "application/json")
+			batchReq.Header.Set("X-Governance-Agent-ID", "agent-boot")
+			batch, err := http.DefaultClient.Do(batchReq)
 			if err != nil {
 				t.Fatal(err)
 			}
