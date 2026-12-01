@@ -141,11 +141,11 @@ Requires Go 1.25+ and, for the default cgo build, a C toolchain (a C compiler
 such as gcc/clang on `PATH`):
 
 ```bash
-go install github.com/fulcrum-governance/fulcrum-boundary/cmd/boundary@v0.14.1
+go install github.com/fulcrum-governance/fulcrum-boundary/cmd/boundary@v0.15.0
 boundary selftest
 ```
 
-`@v0.14.1` is the current published install target (root tag `v0.14.1`);
+`@v0.15.0` is the current published install target (root tag `v0.15.0`);
 `@latest` resolves to the latest published release after the Go proxy
 refreshes.
 
@@ -155,11 +155,11 @@ The independently buildable verifier is a separate nested Go module. The
 versioned verifier install is available from the matching published nested tag:
 
 ```bash
-go install github.com/Fulcrum-Governance/Fulcrum-Boundary/verify-witnessed@v0.14.1
+go install github.com/Fulcrum-Governance/Fulcrum-Boundary/verify-witnessed@v0.15.0
 ```
 
 Use the exact case-sensitive path above. Go resolves the verifier from
-the published nested tag `verify-witnessed/v0.14.1`. The earlier nested tag
+the published nested tag `verify-witnessed/v0.15.0`. The earlier nested tag
 `verify-witnessed/v0.14.0` rejects witnessed-bundle records that carry
 `request_id`, `check`, or schema_version "2" route-context members (see
 `docs/releases/v0.14.1.md`); use `v0.14.1` or later. You can also build it from
@@ -171,8 +171,8 @@ cd Fulcrum-Boundary/verify-witnessed
 go build -o fulcrum-verify-witnessed .
 ```
 
-The published `v0.14.1` root and nested tags both peel to
-`487082d7c39bb8a81f19e758ee5c853321c5e1e3`. The verifier does not ship as a
+The published `v0.15.0` root and nested tags both peel to
+`fe2f598f1337ae9b8ff9dad94ea9505b71146709`. The verifier does not ship as a
 separate archive, container, Homebrew package, or versioned binary surface. See [`verify-witnessed/README.md`](../verify-witnessed/README.md)
 for the offline bundle and keyring contract.
 

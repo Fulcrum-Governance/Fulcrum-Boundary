@@ -7,18 +7,18 @@ Install the CLI and run the local smoke path.
 Requires Go 1.25+.
 
 ```bash
-go install github.com/fulcrum-governance/fulcrum-boundary/cmd/boundary@v0.14.1
+go install github.com/fulcrum-governance/fulcrum-boundary/cmd/boundary@v0.15.0
 boundary selftest
 boundary demo github-lethal-trifecta --out demo.txt
 boundary demo command-secret-exfil
 boundary verify-record github-lethal-trifecta-artifacts/decision-record.json
 ```
 
-`v0.14.1` is the current published release. Prebuilt channels publish from the tag-gated
+`v0.15.0` is the current published release. Prebuilt channels publish from the tag-gated
 release pipeline: the Homebrew cask
 (`brew install fulcrum-governance/tap/boundary`, macOS only), release archives
 verified against `SHA256SUMS`, and the container image
-(`ghcr.io/fulcrum-governance/boundary:v0.14.1`). On
+(`ghcr.io/fulcrum-governance/boundary:v0.15.0`). On
 Linux and Windows, use a release archive or the container image — Homebrew
 casks install only on macOS.
 See the canonical
@@ -49,7 +49,7 @@ Boundary governs actions only when the route is forced through Boundary.
 The demos above work from an install and write decision records next to the
 command. `boundary test` evaluates local policy bundles against routed request
 fixtures; those fixture paths exist in a checkout, so that command lives under
-From Source. It is included in the published `v0.14.1` release. See
+From Source. It is included in the published `v0.15.0` release. See
 [Policy Testing](reference/policy-testing.md).
 
 ## From Source

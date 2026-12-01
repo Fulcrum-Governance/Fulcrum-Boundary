@@ -60,10 +60,10 @@ writes a decision record that `verify-record` recomputes independently.
 
 On Linux or Windows, use a [release archive](./docs/INSTALL.md) (SHA256SUMS is
 published, and the release files carry GitHub build-provenance attestations) or
-the published `v0.14.1` container image:
+the published `v0.15.0` container image:
 
 ```bash
-docker run --rm ghcr.io/fulcrum-governance/boundary:v0.14.1 selftest
+docker run --rm ghcr.io/fulcrum-governance/boundary:v0.15.0 selftest
 ```
 
 To inspect the MCP servers your agents can already reach without modifying
@@ -110,15 +110,12 @@ Restart Claude Code, then run `/boundary:drill`. The drill writes a decision
 record; verify it with `boundary verify-record` on the path the drill prints.
 
 > **Availability.** The hook first shipped in `v0.13.0` and remains included in
-> the published `v0.14.1` release: the
+> the published `v0.15.0` release: the
 > installer's default mode fetches the latest published release
 > binary, which now includes `boundary hook`. The public
 > [`boundary-plugins`](https://github.com/Fulcrum-Governance/boundary-plugins)
-> repository publishes the two-file marketplace package pinned to `v0.14.1`.
-> On 2026-11-05, Claude Code `2.1.318` added that public repository, installed
-> `boundary@boundary-plugins` `v0.14.1`, resolved the plugin to release commit
-> `487082d7c39bb8a81f19e758ee5c853321c5e1e3`, and validated the installed
-> manifest. A checkout remains an alternative: `git clone` this repo, then
+> repository publishes the two-file marketplace package pinned to `v0.15.0`
+> (release commit `fe2f598f1337ae9b8ff9dad94ea9505b71146709`). A checkout remains an alternative: `git clone` this repo, then
 > `sh scripts/install-claude-code.sh --plugin-drop`. Either installation is
 > personal — see
 > [`/boundary:protect`](./skills/protect/SKILL.md) to wire a
@@ -162,7 +159,7 @@ record; verify it with `boundary verify-record` on the path the drill prints.
 Full detail: [`docs/integrations/CLAUDE_CODE_HOOK.md`](./docs/integrations/CLAUDE_CODE_HOOK.md)
 (honest scope and limitations) and [`LIMITATIONS.md`](./LIMITATIONS.md)
 (repo-wide). The Claude Code hook landed on `main` after the `v0.12.0` tag and
-first shipped in `v0.13.0` and remains included in `v0.14.1` — see the Claude Code hook lane
+first shipped in `v0.13.0` and remains included in `v0.15.0` — see the Claude Code hook lane
 section of the [Boundary Roadmap](./docs/BOUNDARY_ROADMAP.md).
 
 ## The wider Boundary project
@@ -295,7 +292,7 @@ The repository's claims and controlled language are mechanically checked by
 
 ## Current release truth
 
-This table describes the published `v0.14.1` release. The Claude Code hook
+This table describes the published `v0.15.0` release. The Claude Code hook
 above first shipped in `v0.13.0` and remains included; see the
 [Boundary Roadmap](./docs/BOUNDARY_ROADMAP.md).
 
@@ -310,7 +307,7 @@ above first shipped in `v0.13.0` and remains included; see the
 | Dashboard | Local artifact visibility | Not hosted monitoring. |
 | Witnessed-log verifier | Delivered, air-gapped | Checks bundle integrity and cosignatures against supplied keys; it does not establish independent witness operation. |
 
-Current published release: **v0.14.1**. See the [release notes](https://github.com/Fulcrum-Governance/Fulcrum-Boundary/releases/tag/v0.14.1),
+Current published release: **v0.15.0**. See the [release notes](https://github.com/Fulcrum-Governance/Fulcrum-Boundary/releases/tag/v0.15.0),
 [changelog](./CHANGELOG.md), and [public release-truth record](./docs/RELEASE_TRUTH_PUBLIC.md).
 
 ## Adapter readiness
@@ -357,10 +354,10 @@ Requires Go 1.25+. The default source build links the full Postgres classifier
 through cgo and requires a C toolchain:
 
 ```bash
-go install github.com/fulcrum-governance/fulcrum-boundary/cmd/boundary@v0.14.1
+go install github.com/fulcrum-governance/fulcrum-boundary/cmd/boundary@v0.15.0
 ```
 
-`v0.14.1` is the current public release. The root and nested-module tags both
+`v0.15.0` is the current public release. The root and nested-module tags both
 resolve to the same release commit; see the release-truth record.
 
 Before submitting a change:

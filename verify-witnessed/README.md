@@ -143,18 +143,18 @@ package and no other Fulcrum private code (see "Tests" below for the command
 that checks this directly). The versioned nested-module install target is:
 
 ```bash
-go install github.com/Fulcrum-Governance/Fulcrum-Boundary/verify-witnessed@v0.14.1
+go install github.com/Fulcrum-Governance/Fulcrum-Boundary/verify-witnessed@v0.15.0
 ```
 
-Use that exact case-sensitive module path. `@v0.14.1` resolves through the
-published `verify-witnessed/v0.14.1` tag. The earlier `verify-witnessed/v0.14.0`
+Use that exact case-sensitive module path. `@v0.15.0` resolves through the
+published `verify-witnessed/v0.15.0` tag. The earlier `verify-witnessed/v0.14.0`
 has a known issue: it rejects any decision record that carries `request_id`
 (every record from the production MCP route does), `check`, or a schema_version
 "2" route-context member (`adapter_id`, `route_id`, `topology_profile`,
 `execution_claim`); see
-`docs/releases/v0.14.1.md`. The published root `v0.14.1` and
-matching `verify-witnessed/v0.14.1` tags both resolve to
-`487082d7c39bb8a81f19e758ee5c853321c5e1e3`. Pin the module or clone to that
+`docs/releases/v0.14.1.md`. The published root `v0.15.0` and
+matching `verify-witnessed/v0.15.0` tags both resolve to
+`fe2f598f1337ae9b8ff9dad94ea9505b71146709`. Pin the module or clone to that
 matching release to align with your bundle's `exporter.boundary_wire_contract_version`
 — the same convention used for the existing decision-record verifiers.
 
