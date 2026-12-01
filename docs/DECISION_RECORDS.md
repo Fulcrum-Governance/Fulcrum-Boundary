@@ -267,7 +267,7 @@ Every record-emitting command prints a uniform pair of lines so the record is
 easy to find and hand to `boundary verify-record`:
 
 - `decision record id: rec_...` — the record's `record_id`. Always an
-  identifier, never a path. Printed by the proof-lane demos, `boundary redteam`,
+  identifier, never a path. Printed by the demo-lane demos, `boundary redteam`,
   and the command/edit boundary surfaces.
 - `decision record path: <path>` — the on-disk location of a single-record JSON
   object that `boundary verify-record` consumes directly. Always a filesystem
@@ -276,7 +276,7 @@ easy to find and hand to `boundary verify-record`:
 - `decision record log: <path>` — the on-disk location of a multi-record JSONL
   audit stream, when one is written. This is not a `verify-record` input.
 
-The two proof-lane demos write their single-record JSON file under `--out` at a
+The two demo-lane demos write their single-record JSON file under `--out` at a
 predictable, per-demo `*-artifacts/decision-record.json` location, so the
 "find -> verify" step is copy-paste:
 

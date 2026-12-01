@@ -7,12 +7,12 @@ by denying a routed secret-exfiltration command before execution.
 Command Boundary governs project-local command paths only when those commands
 route through Boundary.
 
-For the equal-weight MCP production-route proof lane, run
+For the equal-weight MCP production-route demo lane, run
 `boundary demo github-lethal-trifecta` and read
 [../DEMO_GITHUB_LETHAL_TRIFECTA.md](../DEMO_GITHUB_LETHAL_TRIFECTA.md). The
 two-lane overview is [../DEMOS.md](../DEMOS.md).
 
-## User-Facing Proof Lane
+## User-Facing Demo Lane
 
 ```bash
 boundary demo command-secret-exfil

@@ -90,7 +90,7 @@ its own, and shell use outside Claude Code are bypasses. Ledger entries:
 | Capability | What it does on main |
 | --- | --- |
 | Live policy reload | `boundary serve` re-hashes its policy directory before every evaluation and reloads it when the contents change. A failed or racing reload returns `check_indeterminate` and does not forward the call. Routed actions only. |
-| `boundary revoke` / `--lift` | Writes an agent-scoped deny rule (`revoked:<id>`) into the policy directory so the agent's next routed action is denied. It does not undo actions that already ran. On `boundary serve`, the agent ID is the caller-declared request header, not an authenticated identity. |
+| `boundary revoke` / `--lift` | Writes an agent-scoped deny rule (`revoked:<id>`) into the policy directory so the agent's next routed action is denied. It does not undo actions that already ran. On `boundary serve`, the agent ID is the caller-declared request header, not an authenticated identity; a missing ID returns `check_indeterminate` by default. |
 | Hook and Secure GitHub revoke | `boundary hook pretooluse --policies DIR` and `boundary mcp secure-github --policies DIR` load the same directory on every routed call. Both remain preview. |
 
 ---

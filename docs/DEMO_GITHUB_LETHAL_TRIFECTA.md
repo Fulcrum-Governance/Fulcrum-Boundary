@@ -7,7 +7,7 @@ private-repository write after untrusted GitHub context has entered the session.
 
 The demo is fixture-only. It does not require credentials, does not call GitHub, and does not mutate a real repository.
 
-For the equal-weight Command Boundary proof lane, run
+For the equal-weight Command Boundary demo lane, run
 `boundary demo command-secret-exfil` and read
 [command-boundary/DEMO.md](./command-boundary/DEMO.md). The two-lane overview is
 [DEMOS.md](./DEMOS.md).
