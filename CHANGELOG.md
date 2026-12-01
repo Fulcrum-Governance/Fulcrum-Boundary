@@ -6,7 +6,93 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
-## [0.14.0] - 2026-11-04
+### Changed
+
+- **Go 1.26.11 toolchain.** CI, release builds and every module now pin Go
+  1.26.11 for stdlib advisory GO-2026-6859 (`net/http`).
+- **Command classifier recognizes routine shell utilities.** `cd`, `true`,
+  `false`, `:`, `sleep`, `test`, `[`, `wc`, `stat`, `du`, `which`, `ps`,
+  `pgrep`, `lsof`, `diff`, `cut`, `tr`, `seq`, `uptime`, `basename`,
+  `dirname`, `shasum`, `sha256sum`, `md5`, plain `rg` searches and
+  `sed -n <range>p` now classify as C0 instead of the C7 catch-all, and
+  `mkdir` as C1. `rg` flags that run another program (`--pre`,
+  `--hostname-bin`, `-z`) and every other `sed` shape stay C7.
+  Secret-shaped arguments still escalate to C6.
+- **A `NAME=value` prefix before a command now requires review (C7)**,
+  because it can make a read-only command load or run something else
+  (`LD_PRELOAD=x ls`, `RIPGREP_CONFIG_PATH=x rg p`). Before this change the
+  prefix was dropped and the command's own class applied. `LANG`, `LC_*`,
+  `TZ`, `NO_COLOR`, `FORCE_COLOR`, `CI` and `COLUMNS` are exempt. Variables
+  already set in the environment, or set by a bare assignment earlier on the
+  line, are not inspected.
+- **`/opt/homebrew/bin` is matched by base name**, alongside `/bin`,
+  `/usr/bin`, `/usr/local/bin`, `/sbin` and `/usr/sbin`. Commands invoked by
+  any other path still take the catch-all. This applies only to commands
+  routed through the Command Boundary hook or CLI.
+
+## [0.14.1] - 2026-11-05
+
+Release notes: `docs/releases/v0.14.1.md`. This
+patch fixes one defect in the offline witnessed-log verifier and changes no
+enforcement behavior. Boundary decides before execution only for actions
+forced through a governed Boundary route; every entry below applies only to
+the offline verification of records those routed decisions produced. MCP
+remains the only production adapter. Decision records remain integrity-only
+evidence: hash-verifiable, not signed receipts, and Boundary does not emit
+`proved` decisions.
+
+### Fixed
+
+- implemented: `verify-witnessed` accepts every member of the decision-record
+  schema. At `v0.14.0` its record type omitted `request_id`, `check`
+  (`stage`, `class`, `category`, `cause`), and the schema_version "2"
+  route-context members `adapter_id`, `route_id`, `topology_profile`, and
+  `execution_claim` (`upstream_called`, `executed`, `source`), so its strict
+  decoder rejected a witnessed-bundle record carrying any of them and the
+  bundle failed `decision_record_integrity` and `manifest:decisions.jsonl`
+  offline. Every decision record from the production MCP route carries
+  `request_id` (`adapters/mcp/adapter.go` sets it on every request), so this
+  affected effectively every real witnessed bundle. The record type now
+  mirrors `governance.DecisionRecordV1` exactly, `decision_hash` is recomputed
+  over all members, and `schema_version` "1" and "2" are accepted.
+- implemented: the `verify-witnessed` record decoder applies the same
+  member-level ingest rules as `governance.DecodeDecisionRecord`: case-folded
+  duplicate-member rejection at every depth, closed exact-case member sets for
+  the record, `check`, and `execution_claim`, and trailing-data rejection.
+  It remains stricter than that decoder on inputs Boundary never emits (JSON
+  `null` members, missing nested required members, invalid UTF-8, non-canonical
+  timestamps, malformed hashes, unknown decision modes, unpaired signature
+  members); see `docs/releases/v0.14.1.md`. Most of those rules predate this
+  release. Rejection classes are used by the tests; the CLI reports pass or
+  fail per check.
+
+### Tested
+
+- tested: `verify-witnessed` pins a byte-for-byte copy of the decision-record
+  conformance corpus (`verify-witnessed/testdata/verifier-vectors`) and
+  `TestConformanceVectors` runs every vector against its manifest verdict.
+- tested: new root-module tests fail when the pinned corpus differs from
+  `tests/conformance/testdata/verifier-vectors`, when the member set,
+  `omitempty` flags, or nested objects of the `verify-witnessed` record type
+  differ from `governance.DecisionRecordV1`, or when its accepted
+  `decision_mode` and `schema_version` values differ from the `governance`
+  constants, so a record field, mode, or schema version added without a
+  verifier update turns CI red.
+- tested: the conformance corpus gains vectors for every `decision_mode`
+  value, a signed record, and a record carrying every optional member
+  (`v1_mode_classified`, `v1_mode_proved`, `v1_mode_human_approved`,
+  `v1_signed_record`, `v2_all_members`); integrity-only fixtures.
+- tested: `TestWitnessedBundleWithEveryRecordMember` runs a complete witnessed
+  bundle holding `request_id`, `check`, route-context, and signature records
+  through `verify-witnessed` and requires every check to pass; it fails on the
+  `v0.14.0` verifier code.
+
+### Docs
+
+- docs: `docs/releases/v0.14.1.md` records the known issue in `v0.14.0`. `boundary verify-record` and the Go,
+  Python, TypeScript, and Rust record verifiers are unaffected.
+
+## [0.14.0] - 2026-11-05
 
 Release notes: `docs/releases/v0.14.0.md`. Boundary decides before execution
 only for actions forced through a governed Boundary route; every entry below
@@ -797,7 +883,8 @@ Initial public release of the project now known as Fulcrum Boundary.
 
 ---
 
-[Unreleased]: https://github.com/Fulcrum-Governance/Fulcrum-Boundary/compare/v0.14.0...HEAD
+[Unreleased]: https://github.com/Fulcrum-Governance/Fulcrum-Boundary/compare/v0.14.1...HEAD
+[0.14.1]: https://github.com/Fulcrum-Governance/Fulcrum-Boundary/compare/v0.14.0...v0.14.1
 [0.14.0]: https://github.com/Fulcrum-Governance/Fulcrum-Boundary/compare/v0.13.1...v0.14.0
 [0.13.1]: https://github.com/Fulcrum-Governance/Fulcrum-Boundary/compare/v0.13.0...v0.13.1
 [0.13.0]: https://github.com/Fulcrum-Governance/Fulcrum-Boundary/compare/v0.12.0...v0.13.0
