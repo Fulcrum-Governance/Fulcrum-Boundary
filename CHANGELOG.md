@@ -15,7 +15,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   warning. If the loaded policy bundle contains any `revoked:` rule, a
   missing agent ID still returns `check_indeterminate`. The header is not
   authenticated; this is a stop control for identified routes, not
-  identity binding. (`internal/boundarycli/revoke_test.go`,
+  identity binding. Upgrading: set `X-Governance-Agent-ID` in each
+  client's MCP server headers, or start serve with
+  `--allow-missing-agent-id`. (`internal/boundarycli/revoke_test.go`,
   `internal/boundarycli/serve_identity_test.go`,
   `governance/pipeline_revocation_identity_test.go`.)
 

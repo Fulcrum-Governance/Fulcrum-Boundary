@@ -24,12 +24,6 @@ boundary install --client claude          # or: cursor | vscode | repo | custom
 # 2b. Or run the production MCP gateway (HTTP/HTTPS upstream = live proxy)
 boundary serve --listen :8080 --policies ./policies --upstream http://127.0.0.1:9000/mcp
 
-# Each client must send an X-Governance-Agent-ID: <agent-id> request header
-# (set it in the client's MCP server headers config). From v0.15.0 a request
-# without it returns check_indeterminate and is not forwarded. The header is
-# not authenticated. --allow-missing-agent-id restores the old behavior and
-# prints a warning.
-
 # 3. Trigger a denial and read the record
 boundary demo github-lethal-trifecta --json --out demo.json
 boundary verify-record demo-artifacts/decision-record.json
@@ -37,6 +31,12 @@ boundary verify-record demo-artifacts/decision-record.json
 # 4. Uninstall (reverse the route, verify against the receipt)
 boundary uninstall --receipt .boundary/firewall/install-receipts/<receipt>.json
 ```
+
+Each client must send an `X-Governance-Agent-ID: <agent-id>` request header
+(set it in the client's MCP server `headers` config). From v0.15.0 a request
+without it returns `check_indeterminate` and is not forwarded. The header is
+not authenticated. `--allow-missing-agent-id` restores the old behavior and
+prints a warning.
 
 Expected denial signal (fixture MCP lane):
 
