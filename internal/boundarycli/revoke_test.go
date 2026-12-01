@@ -67,6 +67,11 @@ type liveServe struct {
 // then the directory is hashed. betweenLoadAndHash, if set, runs in that gap.
 func startLiveServe(t *testing.T, betweenLoadAndHash ...func(dir string)) *liveServe {
 	t.Helper()
+	return startLiveServeRequire(t, true, betweenLoadAndHash...)
+}
+
+func startLiveServeRequire(t *testing.T, requireAgentID bool, betweenLoadAndHash ...func(dir string)) *liveServe {
+	t.Helper()
 	dir := t.TempDir()
 	if err := os.WriteFile(filepath.Join(dir, "base.yaml"), []byte(allowAllPolicy), 0o600); err != nil {
 		t.Fatal(err)
@@ -100,6 +105,7 @@ func startLiveServe(t *testing.T, betweenLoadAndHash ...func(dir string)) *liveS
 		PolicyBundleHash: hash,
 		PolicyDir:        dir,
 		ReceiptSigner:    signer,
+		RequireAgentID:   requireAgentID,
 	}, nil, events)
 	handler, _, _, err := serveHandler(upstream.URL, pipeline)
 	if err != nil {
@@ -234,14 +240,36 @@ func TestLivePolicyRenameUpdatesRecordedPolicyFile(t *testing.T) {
 	}
 }
 
-// TestRevokeOnServe_MatchesCallerAssertedAgentID pins the current identity
-// behavior on boundary serve: revocation matches the agent ID the request
-// declares in X-Governance-Agent-ID. That header is not authenticated. A
-// revoked caller that omits the header, or sends a different ID, is not
-// matched by revoked:<id> and is forwarded. This test documents that
-// behavior; it is not a fix.
+// TestRevokeOnServe_MatchesCallerAssertedAgentID pins identity behavior on
+// boundary serve: revocation matches the agent ID the request declares in
+// X-Governance-Agent-ID. That header is not authenticated. A different
+// declared ID is not matched by revoked:<id> and is forwarded. A missing
+// header is check_indeterminate by default, and is also check_indeterminate
+// when the loaded bundle contains a revoked: rule even if RequireAgentID is
+// off. Neither path authenticates the header.
+func omittedAgentIDCall(id string) *http.Request {
+	body := `{"jsonrpc":"2.0","id":` + id + `,"method":"tools/call","params":{"name":"create_issue","arguments":{"title":"t"}}}`
+	req := httptest.NewRequest(http.MethodPost, "/mcp", strings.NewReader(body))
+	req.Header.Set("Content-Type", "application/json")
+	return req
+}
+
+func assertCheckIndeterminate(t *testing.T, s *liveServe, label string, req *http.Request, wantUpstream int64) {
+	t.Helper()
+	s.send(req)
+	e := s.events.last(t)
+	if e.Action != "check_indeterminate" {
+		t.Fatalf("%s: action=%q reason=%q, want check_indeterminate", label, e.Action, e.Reason)
+	}
+	if s.upstream.Load() != wantUpstream {
+		t.Fatalf("%s: upstream calls=%d, want %d", label, s.upstream.Load(), wantUpstream)
+	}
+}
+
 func TestRevokeOnServe_MatchesCallerAssertedAgentID(t *testing.T) {
 	s := startLiveServe(t)
+	assertCheckIndeterminate(t, s, "default: omitted header before revoke", omittedAgentIDCall("0"), 0)
+
 	s.revoke(t, "--agent", "agent-7", "--reason", "approval withdrawn")
 
 	s.assertRevokedDeny(t, "matching declared id", toolCall("agent-7", "1"))
@@ -254,14 +282,28 @@ func TestRevokeOnServe_MatchesCallerAssertedAgentID(t *testing.T) {
 		t.Fatalf("different declared id: upstream calls=%d, want 1", s.upstream.Load())
 	}
 
-	req := httptest.NewRequest(http.MethodPost, "/mcp", strings.NewReader(
-		`{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"create_issue","arguments":{"title":"t"}}}`))
-	req.Header.Set("Content-Type", "application/json")
-	s.send(req)
+	assertCheckIndeterminate(t, s, "default: omitted header after revoke", omittedAgentIDCall("3"), 1)
+}
+
+func TestRevokeOnServe_AllowMissingStillFailsClosedWhenBundleHasRevocation(t *testing.T) {
+	s := startLiveServeRequire(t, false)
+
+	s.send(omittedAgentIDCall("1"))
 	if got := s.events.last(t).Action; got != "allow" {
-		t.Fatalf("omitted agent id: action=%q matched_rule=%q, want allow (revocation does not match an empty id)", got, s.events.last(t).MatchedRule)
+		t.Fatalf("allow-missing, no revoke: action=%q, want allow", got)
+	}
+	if s.upstream.Load() != 1 {
+		t.Fatalf("allow-missing, no revoke: upstream calls=%d, want 1", s.upstream.Load())
+	}
+
+	s.revoke(t, "--agent", "agent-7", "--reason", "approval withdrawn")
+	assertCheckIndeterminate(t, s, "allow-missing, bundle has revocation", omittedAgentIDCall("2"), 1)
+
+	s.send(toolCall("agent-8", "3"))
+	if got := s.events.last(t).Action; got != "allow" {
+		t.Fatalf("allow-missing, different declared id: action=%q, want allow", got)
 	}
 	if s.upstream.Load() != 2 {
-		t.Fatalf("omitted agent id: upstream calls=%d, want 2; a missing header must not be treated as the revoked agent", s.upstream.Load())
+		t.Fatalf("allow-missing, different declared id: upstream calls=%d, want 2", s.upstream.Load())
 	}
 }

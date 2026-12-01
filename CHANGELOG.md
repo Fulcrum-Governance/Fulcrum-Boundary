@@ -29,6 +29,21 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   Routed actions only. (`internal/boundarycli/hook_revoke_test.go`,
   `internal/boundarycli/securegithub_revoke_test.go`.)
 
+### Breaking
+
+- **implemented, tested:** `boundary serve` requires an agent ID by
+  default. Requests that omit `X-Governance-Agent-ID` (and its aliases)
+  return `check_indeterminate` and are not forwarded.
+  `--allow-missing-agent-id` turns the default off and prints a startup
+  warning. If the loaded policy bundle contains any `revoked:` rule, a
+  missing agent ID still returns `check_indeterminate`. The header is not
+  authenticated; this is a stop control for identified routes, not
+  identity binding. Upgrading: set `X-Governance-Agent-ID` in each
+  client's MCP server headers, or start serve with
+  `--allow-missing-agent-id`. (`internal/boundarycli/revoke_test.go`,
+  `internal/boundarycli/serve_identity_test.go`,
+  `governance/pipeline_revocation_identity_test.go`.)
+
 ### Breaking (Go API)
 
 - **The unused `PolicyProvider` seam is removed (#287).** Removed exported
