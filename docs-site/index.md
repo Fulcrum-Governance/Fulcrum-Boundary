@@ -43,7 +43,7 @@ fallback for the MCP lane.
 | Need | Page |
 |---|---|
 | Run the local path | [Quickstart](quickstart.md) |
-| Run the two proof lanes | [Demos](demo.md) |
+| Run the two fixture-only demo lanes | [Demos](demo.md) |
 | Test policy behavior in CI | [Policy Testing](reference/policy-testing.md) |
 | Learn the action-boundary model | [Concepts](concepts/action-boundary.md) |
 | Check public claim status | [Claims](reference/claims.md) |

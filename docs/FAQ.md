@@ -22,7 +22,7 @@ Canonical: [`LIMITATIONS.md`](../LIMITATIONS.md),
 
 ## Why is the flagship demo "fixture-only"? Does it prove the product works in production?
 
-The two proof lanes (`boundary demo github-lethal-trifecta` and
+The two fixture-only demo lanes (`boundary demo github-lethal-trifecta` and
 `boundary demo command-secret-exfil`) run against committed synthetic fixtures.
 They use no credentials, make no network calls, and perform no live mutation —
 that is the point: they demonstrate the deny-before-execution decision
