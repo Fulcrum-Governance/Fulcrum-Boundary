@@ -48,8 +48,11 @@ func TestC2WiredWitnessLanguageIsLedgerBacked(t *testing.T) {
 func TestPublicSurfaceUsesC2Relabel(t *testing.T) {
 	root := mustAbs(t)
 	readme := strings.ToLower(readFile(t, filepath.Join(root, "README.md")))
-	if !strings.Contains(readme, "machine-checked equilibrium analysis") {
-		t.Error("README must use the 'machine-checked equilibrium analysis' relabel")
+	if !strings.Contains(readme, "equilibrium results stated as lean 4 theorems") {
+		t.Error("README must use the Lean correspondence hypothesis wording")
+	}
+	if !strings.Contains(readme, "not evidence here") {
+		t.Error("README must say the copied Lean theorem statements are not evidence here")
 	}
 	if strings.Contains(readme, "couples a trust equilibrium to enforcement as a runtime certificate") {
 		t.Error("README must not assert the trust-equilibrium-coupled-to-enforcement runtime certificate")

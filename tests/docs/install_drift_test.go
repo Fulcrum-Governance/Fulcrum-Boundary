@@ -398,3 +398,13 @@ func oneAnchor(t *testing.T, name string, re *regexp.Regexp, body string) string
 	}
 	return matches[0][1]
 }
+
+func TestREADMEDoesNotPipeUnpinnedMainInstaller(t *testing.T) {
+	root := repoRoot(t)
+	for _, rel := range []string{"README.md", "docs-site/quickstart.md"} {
+		body := read(t, root, rel)
+		if strings.Contains(body, "/main/scripts/") {
+			t.Errorf("%s must not point the installer at the mutable main branch", rel)
+		}
+	}
+}

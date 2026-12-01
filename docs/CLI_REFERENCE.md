@@ -94,7 +94,7 @@ The published `v0.14.1` release includes `boundary doctor --report`, which emits
 redacted JSON for support threads. See [docs/DOCTOR.md](./DOCTOR.md).
 
 `boundary demo github-lethal-trifecta` (Delivered, Lane 1) is the fixture-only
-MCP proof lane: untrusted GitHub issue context flows into a private-repo mutation
+MCP demo lane: untrusted GitHub issue context flows into a private-repo mutation
 attempt, Boundary denies the routed action before upstream
 (`upstream_called=false`), and a decision record is emitted. `boundary demo
 command-secret-exfil` (Preview, Lane 2) is the Command Boundary delivered-preview
@@ -156,7 +156,7 @@ environment file with `curl`, Boundary classifies it as Class C6 and denies it
 before execution (`executed=false`), and a decision record is emitted. It reads
 no real `.env`, makes no network call, and executes nothing.
 
-Both proof-lane demos print a uniform record-location pair —
+Both demo-lane demos print a uniform record-location pair —
 `decision record id: rec_...` and, when `--out` writes a file,
 `decision record path: <path>` — and land that file at a predictable
 `*-artifacts/decision-record.json` location for `boundary verify-record`.
@@ -344,7 +344,7 @@ unmodified since emission. `--json` emits a versioned
 unchanged.
 
 The first-run demos and evidence steps print a uniform `decision record path:`
-line whenever they write a record file. Either proof lane produces a committable
+line whenever they write a record file. Either demo lane produces a committable
 record under `--out`:
 
 ```bash

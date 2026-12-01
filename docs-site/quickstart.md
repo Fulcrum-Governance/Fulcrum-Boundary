@@ -9,9 +9,9 @@ Requires Go 1.25+.
 ```bash
 go install github.com/fulcrum-governance/fulcrum-boundary/cmd/boundary@v0.14.1
 boundary selftest
-boundary demo github-lethal-trifecta
+boundary demo github-lethal-trifecta --out demo.txt
 boundary demo command-secret-exfil
-boundary test --path tests/fixtures/policy-test/cases
+boundary verify-record github-lethal-trifecta-artifacts/decision-record.json
 ```
 
 `v0.14.1` is the current published release. Prebuilt channels publish from the tag-gated
@@ -46,9 +46,10 @@ perform live calls or real system mutation.
 
 Boundary governs actions only when the route is forced through Boundary.
 
-`boundary test` is the local developer-trust step: it evaluates local policy
-bundles against routed request fixtures and exits non-zero on unexpected
-verdicts. It is included in the published `v0.14.1` release. See
+The demos above work from an install and write decision records next to the
+command. `boundary test` evaluates local policy bundles against routed request
+fixtures; those fixture paths exist in a checkout, so that command lives under
+From Source. It is included in the published `v0.14.1` release. See
 [Policy Testing](reference/policy-testing.md).
 
 ## From Source

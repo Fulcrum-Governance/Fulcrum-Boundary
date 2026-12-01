@@ -1,18 +1,18 @@
 # Lane 2: Command Boundary Demo
 
-`boundary demo command-secret-exfil` is Lane 2 of Boundary's two-lane proof
-spine. It exercises Command Boundary, a delivered preview routed-only surface,
+`boundary demo command-secret-exfil` is Lane 2 of Boundary's two fixture-only
+demo lanes. It exercises Command Boundary, a delivered preview routed-only surface,
 by denying a routed secret-exfiltration command before execution.
 
 Command Boundary governs project-local command paths only when those commands
 route through Boundary.
 
-For the equal-weight MCP production-route proof lane, run
+For the equal-weight MCP production-route demo lane, run
 `boundary demo github-lethal-trifecta` and read
 [../DEMO_GITHUB_LETHAL_TRIFECTA.md](../DEMO_GITHUB_LETHAL_TRIFECTA.md). The
 two-lane overview is [../DEMOS.md](../DEMOS.md).
 
-## User-Facing Proof Lane
+## User-Facing Demo Lane
 
 ```bash
 boundary demo command-secret-exfil

@@ -26,7 +26,7 @@ boundary serve --listen :8080 --policies ./policies --upstream http://127.0.0.1:
 
 # 3. Trigger a denial and read the record
 boundary demo github-lethal-trifecta --json --out demo.json
-boundary verify-record demo-artifacts/decision-record.json
+boundary verify-record github-lethal-trifecta-artifacts/decision-record.json
 
 # 4. Uninstall (reverse the route, verify against the receipt)
 boundary uninstall --receipt .boundary/firewall/install-receipts/<receipt>.json

@@ -22,7 +22,7 @@ Canonical: [`LIMITATIONS.md`](../LIMITATIONS.md),
 
 ## Why is the flagship demo "fixture-only"? Does it prove the product works in production?
 
-The two proof lanes (`boundary demo github-lethal-trifecta` and
+The two fixture-only demo lanes (`boundary demo github-lethal-trifecta` and
 `boundary demo command-secret-exfil`) run against committed synthetic fixtures.
 They use no credentials, make no network calls, and perform no live mutation —
 that is the point: they demonstrate the deny-before-execution decision
@@ -30,7 +30,7 @@ deterministically and offline. A passing demo shows the decision and the
 hash-verifiable record; it does not prove that every deployment route is
 protected, and it is not a live-traffic benchmark. The Secure GitHub profile
 denies the tested write-after-taint fixture before upstream mutation; that
-fixture proof does not close deployment bypasses.
+fixture demo does not close deployment bypasses.
 
 Canonical: [`LIMITATIONS.md`](../LIMITATIONS.md),
 [`docs/DECISION_RECORDS.md`](DECISION_RECORDS.md).
@@ -141,7 +141,7 @@ No. Boundary uses proof correspondence as a design constraint, not as a runtime
 certificate, and does not emit `proved` decisions. Correspondence type
 `design` means the runtime behavior was designed to satisfy a proved invariant;
 it does not mean the Go implementation was mechanically extracted from Lean.
-Boundary has no runtime proof-backed decisions. The Lean sources cited in PROOF_BOUNDARY.md are a reference copy in `docs/proofs/`, taken from Fulcrum-Proofs at `30e40ff`, where they were machine-checked. The proof lineage does not
+Boundary has no runtime proof-backed decisions. The Lean sources cited in PROOF_BOUNDARY.md are a reference copy in `docs/proofs/`, taken from a private repository at `30e40ff`; this repository does not build or check them. The proof lineage does not
 prove that every deployment is safe.
 
 Canonical: [`docs/PROOF_BOUNDARY.md`](PROOF_BOUNDARY.md).

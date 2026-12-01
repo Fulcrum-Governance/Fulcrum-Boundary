@@ -10,7 +10,7 @@ the published `v0.13.0` release, what remains planned, and which caveats still a
 The **shipped baseline** includes the `DecisionRecordV1` structured decision
 record (`schema_version "1"`), `boundary verify-record` receipt-grade
 verification, `boundary doctor`, `boundary evidence bundle` / `verify`, and
-the two proof-lane demos.
+the two fixture-only demo lanes.
 
 **Shipped in `v0.8.0` and still included:** Phase 0A (Trust the Record /
 Evidence UX) added route-context record fields (`DecisionRecordV2`,

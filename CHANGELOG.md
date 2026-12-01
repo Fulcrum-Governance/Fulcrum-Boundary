@@ -6,6 +6,29 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+
+- **Live policy reload and `boundary revoke` (FUL-771, implemented, tested).**
+  `boundary serve` re-hashes its policy directory before every evaluation and
+  reloads it when the contents change, so a policy write applies to the next
+  routed action. `boundary revoke --agent <id>` writes an agent-scoped deny
+  rule (`revoked:<id>`) into that directory; `--lift` removes it. On
+  `boundary serve`, the agent's next routed action, a request queued before
+  the revoke, and a retry of an earlier allowed call are each denied and are
+  not forwarded. A failed or racing reload returns `check_indeterminate`.
+  On `boundary serve` the agent ID is the caller-declared
+  `X-Governance-Agent-ID` header and is not authenticated, so revocation is
+  a stop control for identified routes, not identity binding (#293).
+  Routed actions only. (`internal/boundarycli/revoke_test.go`.)
+- **Hook and Secure GitHub revoke (FUL-772, implemented, tested).**
+  `boundary hook pretooluse --policies DIR` (or `BOUNDARY_HOOK_POLICY_DIR`)
+  and `boundary mcp secure-github --policies DIR` load the same directory on
+  every routed call, so `boundary revoke` reaches those routes. The hook
+  bundle can only make a verdict stricter. Secure GitHub pins its built-in
+  rules and blocks if they are dropped or changed. Both remain preview.
+  Routed actions only. (`internal/boundarycli/hook_revoke_test.go`,
+  `internal/boundarycli/securegithub_revoke_test.go`.)
+
 ### Breaking
 
 - **implemented, tested:** `boundary serve` requires an agent ID by
@@ -20,6 +43,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   `--allow-missing-agent-id`. (`internal/boundarycli/revoke_test.go`,
   `internal/boundarycli/serve_identity_test.go`,
   `governance/pipeline_revocation_identity_test.go`.)
+
+### Breaking (Go API)
+
+- **The unused `PolicyProvider` seam is removed (#287).** Removed exported
+  API: `PolicyProvider`, `PolicyUpdate`, `standalone.FilePolicyProvider`,
+  `kernel.RedisPolicyProvider`, `kernel.BundleConfig.PolicyStore` /
+  `PolicyKeyPrefix`, and `standalone.Bundle.PolicyRules`.
+  `standalone.NewBundle(ctx, policyDir)` is now `NewBundle()`. Policies load
+  from the route's policy directory; there is no provider seam.
 
 ### Changed
 

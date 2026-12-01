@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="880" height="720" viewBox="0 0 880 720" role="img" aria-labelledby="t d">
-  <title id="t">Fulcrum Boundary - verified two-lane proof (fixture-safe)</title>
-  <desc id="d">Two equal proof lanes for Boundary, the action boundary for routed agent tools. Lane 1 is the MCP route (first production route): a GitHub write-after-taint action is denied before upstream, upstream_called=false, reason=lethal_trifecta_detected. Lane 2 is the Command Boundary (delivered preview, routed-only): a routed secret-exfiltration command is denied before execution, executed=false, class=C6. Both are fixture-safe demo patterns with no credentials, no network, and no live mutation; each emits a hash-verifiable decision record. Boundary governs only routed actions.</desc>
+  <title id="t">Fulcrum Boundary - two fixture-only demo lanes</title>
+  <desc id="d">Two equal fixture-only demo lanes for Boundary, the action boundary for routed agent tools. Lane 1 is the MCP route (first production route): a GitHub write-after-taint action is denied before upstream, upstream_called=false, reason=lethal_trifecta_detected. Lane 2 is the Command Boundary (delivered preview, routed-only): a routed secret-exfiltration command is denied before execution, executed=false, class=C6. Both are fixture-safe demo patterns with no credentials, no network, and no live mutation; each emits a hash-verifiable decision record. Boundary governs only routed actions.</desc>
   <defs>
     <style>
       .bg{fill:#0b0f14}
@@ -26,7 +26,7 @@
 
   <rect class="bg" width="880" height="720"/>
 
-  <text class="h1" x="44" y="58">Two verified proof lanes - deny before action</text>
+  <text class="h1" x="44" y="58">Two fixture-only demo lanes - deny before action</text>
   <text class="sub" x="44" y="86">Fixture-safe demo patterns. Boundary governs routed agent tools only.</text>
 
   <!-- LANE 1 - MCP (first production route) -->

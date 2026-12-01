@@ -1,7 +1,7 @@
 # Proof Boundary
 
 Boundary uses proof correspondence as a design constraint, not as a runtime
-certificate. Boundary does not emit `proved` decisions. Boundary has no runtime proof-backed decisions. The Lean sources cited below are a reference copy in `docs/proofs/`, taken from Fulcrum-Proofs at `30e40ff`, where they were machine-checked.
+certificate. Boundary does not emit `proved` decisions. Boundary has no runtime proof-backed decisions. The Lean sources cited below are a reference copy in `docs/proofs/`, taken from a private repository at `30e40ff`; this repository does not build or check them.
 
 Correspondence type `design` means the runtime behavior was designed to satisfy
 the proved invariant. It does not mean the Go implementation was mechanically
