@@ -1377,6 +1377,10 @@ claims:
       tests:
         - path: internal/boundarycli/revoke_test.go
           assertion: "after revoke, the named agent's next, queued, and retried calls are denied with matched_rule revoked:agent-7, are not forwarded, and verify against the live policy directory; another agent stays allowed; --lift restores the agent"
+        - path: internal/boundarycli/revoke_test.go
+          assertion: "TestRevokeOnServe_MatchesCallerAssertedAgentID: a different declared ID and an omitted header are not matched by revoked:<id> and are forwarded"
+        - path: governance/pipeline_failclosed_test.go
+          assertion: "TestPipeline_RequireAgentID_CheckIndeterminateWhenMissing: with RequireAgentID a missing agent ID is check_indeterminate"
       docs:
         - path: docs/CLI_REFERENCE.md
           section: "15A. Revoke Command"
