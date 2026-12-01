@@ -4,9 +4,14 @@
 // install docs kept pinning a superseded release tag long after a newer release
 // shipped).
 //
-// The published release is the "Current release: `vX.Y.Z`" line in
-// docs/RELEASE_TRUTH_PUBLIC.md. The report must keep its copy-pasteable install
-// commands and publication facts aligned with that released version.
+// After publication, the published release is the "Current release: `vX.Y.Z`"
+// line in docs/RELEASE_TRUTH_PUBLIC.md. During a pre-tag stamp window the
+// document instead carries "Current release target" / "Release-stamp target"
+// and a "not published" stamp section; published facts stay on the previous
+// release. Copy-pasteable install commands and publication facts stay aligned
+// with the published release, except the stamped surfaces named by the release
+// PR (CITATION, plugin.json, BOUNDARY_SPEC go-install pins, and the stamp
+// section itself).
 //
 // Only genuinely historical surfaces are exempt (per-version release notes,
 // archived internal reconciliations, the append-only changelog, the LOCKED spec
@@ -25,11 +30,14 @@ import (
 )
 
 var (
-	currentReleaseAnchor     = regexp.MustCompile("(?m)^Current release: `(v[0-9]+\\.[0-9]+\\.[0-9]+)`")
-	publishedReleaseAnchor   = regexp.MustCompile("(?m)^Published release: `(v[0-9]+\\.[0-9]+\\.[0-9]+)`$")
-	currentReleaseDateAnchor = regexp.MustCompile("(?m)^Current release date: `([0-9]{4}-[0-9]{2}-[0-9]{2})`$")
-	publicInstallSmokeAnchor = regexp.MustCompile(`The public install smoke passed on ([0-9]{4}-[0-9]{2}-[0-9]{2})[ .]`)
-	stalePublicInstallSmoke  = regexp.MustCompile("(?i)public-install smoke(?: against the published `v[0-9]+\\.[0-9]+\\.[0-9]+` channels)? has not run")
+	currentReleaseAnchor       = regexp.MustCompile("(?m)^Current release: `(v[0-9]+\\.[0-9]+\\.[0-9]+)`")
+	currentReleaseTargetAnchor = regexp.MustCompile("(?m)^Current release target: `(v[0-9]+\\.[0-9]+\\.[0-9]+)`")
+	publishedReleaseAnchor     = regexp.MustCompile("(?m)^Published release: `(v[0-9]+\\.[0-9]+\\.[0-9]+)`$")
+	currentReleaseDateAnchor   = regexp.MustCompile("(?m)^Current release date: `([0-9]{4}-[0-9]{2}-[0-9]{2})`$")
+	releaseStampAnchor         = regexp.MustCompile("(?m)^Release-stamp target: `(v[0-9]+\\.[0-9]+\\.[0-9]+)` — \\*\\*not published\\*\\*$")
+	publishedBaselineHeading   = regexp.MustCompile(`(?m)^## Published baseline before this release stamp: (v[0-9]+[.][0-9]+[.][0-9]+)$`)
+	publicInstallSmokeAnchor   = regexp.MustCompile(`The public install smoke passed on ([0-9]{4}-[0-9]{2}-[0-9]{2})[ .]`)
+	stalePublicInstallSmoke    = regexp.MustCompile("(?i)public-install smoke(?: against the published `v[0-9]+\\.[0-9]+\\.[0-9]+` channels)? has not run")
 
 	// Canonical, copy-pasteable install / version references that must track the
 	// current release. Each capturing group yields the pinned version.
@@ -76,14 +84,29 @@ func isHistoricalSurface(rel string) bool {
 	return false
 }
 
+func stampWindowOpen(releaseTruth string) bool {
+	return releaseStampAnchor.MatchString(releaseTruth)
+}
+
+func publishedReleaseVersion(t *testing.T, releaseTruth string) string {
+	t.Helper()
+	if stampWindowOpen(releaseTruth) {
+		return oneAnchor(t, "published baseline before the release stamp", publishedBaselineHeading, releaseTruth)
+	}
+	return oneAnchor(t, "current release", currentReleaseAnchor, releaseTruth)
+}
+
 func TestCanonicalInstallRefsTrackCurrentRelease(t *testing.T) {
 	root := repoRoot(t)
 	releaseTruth := read(t, root, "docs/RELEASE_TRUTH_PUBLIC.md")
-	anchorMatches := currentReleaseAnchor.FindAllStringSubmatch(releaseTruth, -1)
-	if len(anchorMatches) != 1 {
-		t.Fatalf("expected exactly one \"Current release: `vX.Y.Z`\" anchor in docs/RELEASE_TRUTH_PUBLIC.md, found %d — the drift anchor moved or was reformatted", len(anchorMatches))
+	wantPublished := publishedReleaseVersion(t, releaseTruth)
+	wantSpec := wantPublished
+	if stampWindowOpen(releaseTruth) {
+		wantSpec = oneAnchor(t, "not-published release-stamp target", releaseStampAnchor, releaseTruth)
+		if wantSpec == wantPublished {
+			t.Fatalf("release-stamp target %s must not equal the published baseline while the stamp window is open", wantSpec)
+		}
 	}
-	want := anchorMatches[0][1]
 
 	refsFound := 0
 	tracked, trackedErr := trackedMarkdownSurfaces(root)
@@ -118,8 +141,12 @@ func TestCanonicalInstallRefsTrackCurrentRelease(t *testing.T) {
 		for _, ref := range canonicalInstallRefs {
 			for _, m := range ref.re.FindAllStringSubmatch(body, -1) {
 				refsFound++
+				want := wantPublished
+				if filepath.ToSlash(rel) == "docs/BOUNDARY_SPEC.md" {
+					want = wantSpec
+				}
 				if got := m[1]; got != want {
-					t.Errorf("install drift in %s: %s pins %s but the current release is %s — bump it (or, if genuinely historical, add the file to isHistoricalSurface)", rel, ref.name, got, want)
+					t.Errorf("install drift in %s: %s pins %s but the expected release is %s — bump it (or, if genuinely historical, add the file to isHistoricalSurface)", rel, ref.name, got, want)
 				}
 			}
 		}
@@ -132,16 +159,37 @@ func TestCanonicalInstallRefsTrackCurrentRelease(t *testing.T) {
 		t.Fatal("found zero canonical install references across the non-historical docs — the scan scope or patterns broke, so this guard is vacuous")
 	}
 
-	publishedStart := strings.Index(releaseTruth, "## Published "+want+" release")
-	baselineStart := strings.Index(releaseTruth, "## Published baseline before "+want+":")
+	if stampWindowOpen(releaseTruth) {
+		stampStart := strings.Index(releaseTruth, "## Release-stamp status — not published")
+		stampBaseline := strings.Index(releaseTruth, "## Published baseline before this release stamp:")
+		if stampStart == -1 || stampBaseline == -1 || stampStart >= stampBaseline {
+			t.Fatal("docs/RELEASE_TRUTH_PUBLIC.md: release-stamp section must precede its published baseline")
+		}
+		assertInstallRefsEqual(t, "docs/RELEASE_TRUTH_PUBLIC.md release-stamp section", releaseTruth[stampStart:stampBaseline], wantSpec)
+		publishedStart := strings.Index(releaseTruth, "## Published "+wantPublished+" release")
+		baselineStart := strings.Index(releaseTruth, "## Published baseline before "+wantPublished+":")
+		if publishedStart == -1 || baselineStart == -1 || publishedStart >= baselineStart || publishedStart < stampBaseline {
+			t.Fatal("docs/RELEASE_TRUTH_PUBLIC.md: published-release section must remain intact beneath the stamp")
+		}
+		assertInstallRefsEqual(t, "docs/RELEASE_TRUTH_PUBLIC.md published-release section", releaseTruth[publishedStart:baselineStart], wantPublished)
+		return
+	}
+	publishedStart := strings.Index(releaseTruth, "## Published "+wantPublished+" release")
+	baselineStart := strings.Index(releaseTruth, "## Published baseline before "+wantPublished+":")
 	if publishedStart == -1 || baselineStart == -1 || publishedStart >= baselineStart {
 		t.Fatal("docs/RELEASE_TRUTH_PUBLIC.md: published-release section must precede its published baseline")
 	}
-	assertInstallRefsEqual(t, "docs/RELEASE_TRUTH_PUBLIC.md published-release section", releaseTruth[publishedStart:baselineStart], want)
+	assertInstallRefsEqual(t, "docs/RELEASE_TRUTH_PUBLIC.md published-release section", releaseTruth[publishedStart:baselineStart], wantPublished)
 }
 
 func TestNoPrePublicationConditionals(t *testing.T) {
 	root := repoRoot(t)
+	if stampWindowOpen(read(t, root, "docs/RELEASE_TRUTH_PUBLIC.md")) {
+		// A release-stamp window is open: maintained docs may carry
+		// pre-publication conditionals for the stamped target. The post-tag
+		// reconciliation removes the stamp anchor, which re-arms this guard.
+		t.Skip("release-stamp window open (Release-stamp target anchor present); pre-publication conditionals are expected until the reconciliation lands")
+	}
 	tracked, trackedErr := trackedMarkdownSurfaces(root)
 	if trackedErr != nil {
 		t.Skipf("skipping tracked markdown pre-publication conditional guard: git tracked-file list unavailable outside a git checkout: %v", trackedErr)
@@ -196,7 +244,7 @@ func TestNoPrePublicationConditionals(t *testing.T) {
 func TestPublishedMarketplaceTruthIsCurrent(t *testing.T) {
 	root := repoRoot(t)
 	releaseTruth := read(t, root, "docs/RELEASE_TRUTH_PUBLIC.md")
-	current := oneAnchor(t, "current release", currentReleaseAnchor, releaseTruth)
+	current := publishedReleaseVersion(t, releaseTruth)
 	publishedStart := strings.Index(releaseTruth, "## Published "+current+" release")
 	baselineStart := strings.Index(releaseTruth, "## Published baseline before "+current+":")
 	if publishedStart == -1 || baselineStart == -1 || publishedStart >= baselineStart {
@@ -289,6 +337,10 @@ func trackedMarkdownSurfaces(root string) (map[string]bool, error) {
 func TestPublishedReleaseTruthIsInternallyConsistent(t *testing.T) {
 	root := repoRoot(t)
 	releaseTruth := read(t, root, "docs/RELEASE_TRUTH_PUBLIC.md")
+	if stampWindowOpen(releaseTruth) {
+		testReleaseStampWindowConsistency(t, root, releaseTruth)
+		return
+	}
 	current := oneAnchor(t, "current release", currentReleaseAnchor, releaseTruth)
 	published := oneAnchor(t, "published release", publishedReleaseAnchor, releaseTruth)
 	releaseDate := oneAnchor(t, "current release date", currentReleaseDateAnchor, releaseTruth)
@@ -372,6 +424,109 @@ func TestPublishedReleaseTruthIsInternallyConsistent(t *testing.T) {
 		}
 	}
 	assertInstallRefsEqual(t, "release notes", releaseNotes, published)
+}
+
+func testReleaseStampWindowConsistency(t *testing.T, root, releaseTruth string) {
+	t.Helper()
+	stamp := oneAnchor(t, "not-published release-stamp target", releaseStampAnchor, releaseTruth)
+	target := oneAnchor(t, "current release target", currentReleaseTargetAnchor, releaseTruth)
+	if stamp != target {
+		t.Fatalf("release-stamp target %s must match current release target %s", stamp, target)
+	}
+	published := oneAnchor(t, "published baseline before the release stamp", publishedBaselineHeading, releaseTruth)
+	releaseDate := oneAnchor(t, "current release date", currentReleaseDateAnchor, releaseTruth)
+
+	stampStart := strings.Index(releaseTruth, "## Release-stamp status — not published")
+	stampBaseline := strings.Index(releaseTruth, "## Published baseline before this release stamp: "+published)
+	if stampStart == -1 || stampBaseline == -1 || stampStart >= stampBaseline {
+		t.Fatal("docs/RELEASE_TRUTH_PUBLIC.md: release-stamp section must precede its published baseline")
+	}
+	stampSection := releaseTruth[stampStart:stampBaseline]
+	if !strings.Contains(stampSection, "The public release remains `"+published+"` until both approved tags publish.") {
+		t.Fatalf("docs/RELEASE_TRUTH_PUBLIC.md: release-stamp status must preserve the %s published baseline until both tags publish", published)
+	}
+	assertInstallRefsEqual(t, "docs/RELEASE_TRUTH_PUBLIC.md release-stamp section", stampSection, stamp)
+
+	publishedStart := strings.Index(releaseTruth, "## Published "+published+" release")
+	publishedEnd := strings.Index(releaseTruth, "## Published baseline before "+published+":")
+	if publishedStart == -1 || publishedEnd == -1 || publishedStart >= publishedEnd || publishedStart < stampBaseline {
+		t.Fatalf("docs/RELEASE_TRUTH_PUBLIC.md: the published %s record must remain intact beneath the stamp", published)
+	}
+	publishedSection := releaseTruth[publishedStart:publishedEnd]
+	if !strings.Contains(publishedSection, "The annotated root tag object") ||
+		!strings.Contains(publishedSection, "(`refs/tags/"+published+"`)") ||
+		!strings.Contains(publishedSection, "(`refs/tags/verify-witnessed/"+published+"`)") ||
+		!strings.Contains(publishedSection, "both peel to the approved release commit") {
+		t.Fatalf("docs/RELEASE_TRUTH_PUBLIC.md: the published %s section must keep both actual tag refs and the peel statement", published)
+	}
+	assertInstallRefsEqual(t, "docs/RELEASE_TRUTH_PUBLIC.md published "+published+" section", publishedSection, published)
+
+	// Earlier published records stay intact beneath the current published one.
+	floor := publishedEnd
+	for _, earlier := range []string{"v0.14.0", "v0.13.1"} {
+		start := strings.Index(releaseTruth, "## Published "+earlier+" release")
+		end := strings.Index(releaseTruth, "## Published baseline before "+earlier+":")
+		if start == -1 || end == -1 || start >= end || start < floor {
+			t.Fatalf("docs/RELEASE_TRUTH_PUBLIC.md: the published %s record must remain intact beneath %s", earlier, published)
+		}
+		floor = end
+		section := releaseTruth[start:end]
+		if !strings.Contains(section, "The annotated root tag object") ||
+			!strings.Contains(section, "(`refs/tags/"+earlier+"`)") ||
+			!strings.Contains(section, "(`refs/tags/verify-witnessed/"+earlier+"`)") ||
+			!strings.Contains(section, "both peel to the approved release commit") {
+			t.Fatalf("docs/RELEASE_TRUTH_PUBLIC.md: the published %s section must keep both actual tag refs and the peel statement", earlier)
+		}
+		assertInstallRefsEqual(t, "docs/RELEASE_TRUTH_PUBLIC.md published "+earlier+" section", section, earlier)
+	}
+
+	citation := read(t, root, "CITATION.cff")
+	if !strings.Contains(citation, `version: "`+strings.TrimPrefix(stamp, "v")+`"`) {
+		t.Fatalf("CITATION.cff must match release-stamp version %s", stamp)
+	}
+	if !strings.Contains(citation, `date-released: "`+releaseDate+`"`) {
+		t.Fatalf("CITATION.cff must match release-stamp date %s", releaseDate)
+	}
+
+	plugin := read(t, root, ".claude-plugin/plugin.json")
+	if !strings.Contains(plugin, `"version": "`+strings.TrimPrefix(stamp, "v")+`"`) {
+		t.Fatalf(".claude-plugin/plugin.json must match release-stamp version %s", stamp)
+	}
+
+	// CHANGELOG and docs/releases stay on the published release during this
+	// stamp window; the v0.15.0 notes live in a separate draft PR and are
+	// not a publication record.
+	changelog := read(t, root, "CHANGELOG.md")
+	releaseHeading := "## [" + strings.TrimPrefix(published, "v") + "] - 2026-11-05"
+	releaseLink := "[" + strings.TrimPrefix(published, "v") + "]: https://github.com/Fulcrum-Governance/Fulcrum-Boundary/compare/v0.14.0..." + published
+	if !strings.Contains(changelog, releaseHeading) || !strings.Contains(changelog, releaseLink) {
+		t.Fatalf("CHANGELOG.md must keep the %s published-release heading and compare link during the stamp window", published)
+	}
+	if !strings.Contains(changelog, "[Unreleased]: https://github.com/Fulcrum-Governance/Fulcrum-Boundary/compare/"+published+"...HEAD") {
+		t.Fatalf("CHANGELOG.md: [Unreleased] must start from published release %s during the stamp window", published)
+	}
+
+	publishedNotes := read(t, root, "docs/releases/"+published+".md")
+	normalizedPublishedNotes := strings.Join(strings.Fields(strings.ReplaceAll(publishedNotes, "\n>", "\n")), " ")
+	normalizedPublishedSection := strings.Join(strings.Fields(publishedSection), " ")
+	if !strings.Contains(normalizedPublishedNotes, "**Published release — ") ||
+		!strings.Contains(normalizedPublishedNotes, "not a draft or prerelease") {
+		t.Fatalf("docs/releases/%s.md must identify the public release state", published)
+	}
+	truthSmokeDate := oneAnchor(t, "public release-truth smoke date", publicInstallSmokeAnchor, normalizedPublishedSection)
+	notesSmokeDate := oneAnchor(t, "published release-note smoke date", publicInstallSmokeAnchor, normalizedPublishedNotes)
+	if truthSmokeDate != notesSmokeDate {
+		t.Fatalf("public-install smoke date differs between release truth (%s) and published release notes (%s)", truthSmokeDate, notesSmokeDate)
+	}
+	for surface, body := range map[string]string{
+		"docs/RELEASE_TRUTH_PUBLIC.md published section": normalizedPublishedSection,
+		"published release notes":                        normalizedPublishedNotes,
+	} {
+		if stalePublicInstallSmoke.MatchString(body) {
+			t.Fatalf("%s retains a stale claim that the published public-install smoke has not run", surface)
+		}
+	}
+	assertInstallRefsEqual(t, "published release notes", publishedNotes, published)
 }
 
 func assertInstallRefsEqual(t *testing.T, name, body, want string) {
