@@ -162,7 +162,7 @@ func TestNoInputDispatchIsSnapshotOnly(t *testing.T) {
 // publish that matrix, so setup must remain SHA-pinned and before GoReleaser.
 func TestBuildxPrecedesGoReleaser(t *testing.T) {
 	wf := releaseWF(t)
-	const buildx = "docker/setup-buildx-action@37fe631027851001ddb9b187196cc803df7f5f0e"
+	const buildx = "docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069"
 	buildxAt := strings.Index(wf, buildx)
 	goreleaserAt := strings.Index(wf, "goreleaser/goreleaser-action@")
 	if buildxAt < 0 {
