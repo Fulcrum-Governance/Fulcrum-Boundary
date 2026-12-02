@@ -54,7 +54,7 @@ Fulcrum Boundary decides a routed agent tool call before it runs (allow, warn, r
 
 - **Full suite:**
   - Use `make test-quiet` once it exists.
-  - Until then: `go test ./... -count=1 -timeout 10m 2>&1 | tail -n 400`.
+  - If that target is not present: `go test ./... -count=1 -timeout 10m 2>&1 | tail -n 400`.
   - Never use `-v` on the full suite. Never stream unbounded output into the task log.
 - **Claims:** `go test ./claims/... -count=1`.
 - **Public-surface guards:** `./scripts/assert-no-internal-public-artifacts.sh` and `./scripts/assert-no-public-vendor-refs.sh`. They fail on local home-directory paths and on some demo-capture phrases. Keep those out of tracked files.
