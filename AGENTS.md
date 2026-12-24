@@ -37,7 +37,7 @@ Fulcrum Boundary decides a routed agent tool call before it runs (allow, warn, r
 
 ## Go conventions
 
-- **Toolchain:** Go per `go.mod` (`go 1.25.0`, toolchain `go1.26.11`). `adapters/grpc` is a separate module.
+- **Toolchain:** Go per `go.mod` (`go 1.25.0`, toolchain `go1.26.12`). `adapters/grpc` is a separate module.
 - **Formatting and build:** run `gofmt` and `go vet ./...`. Build with `make build`, which writes `./bin/boundary`. Static builds use `CGO_ENABLED=0`.
 - **Fail closed.** An error on a governance path denies or escalates. It never allows. Follow ADR-047: indeterminate means not allowed.
 - **No new network calls** in the hook or decision path. No telemetry.

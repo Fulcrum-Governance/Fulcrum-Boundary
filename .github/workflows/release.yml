@@ -165,7 +165,7 @@ jobs:
           ref: ${{ needs.release-target.outputs.release_sha }}
       - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
         with:
-          go-version: '1.26.11'
+          go-version: '1.26.12'
           cache: true
       - name: make release-check
         run: make release-check
@@ -188,7 +188,7 @@ jobs:
           fetch-depth: 0 # goreleaser changelog needs history and tags
       - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
         with:
-          go-version: '1.26.11'
+          go-version: '1.26.12'
           cache: true
       # goreleaser execs `syft` from PATH to generate the SPDX SBOMs (see the
       # sboms block in .goreleaser.yaml). Neither ubuntu-latest nor
@@ -296,7 +296,7 @@ jobs:
           fetch-depth: 0
       - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
         with:
-          go-version: '1.26.11'
+          go-version: '1.26.12'
           cache: true
       - name: Install syft for SBOM generation
         uses: anchore/sbom-action/download-syft@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
