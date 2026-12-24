@@ -2,7 +2,7 @@ module github.com/fulcrum-governance/fulcrum-boundary
 
 go 1.25.0
 
-toolchain go1.26.11
+toolchain go1.26.12
 
 require (
 	github.com/google/uuid v1.6.0
