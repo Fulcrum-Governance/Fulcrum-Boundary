@@ -21,7 +21,9 @@ jobs:
         run: ./scripts/assert-actions-pinned.sh
 
   test:
-    name: test (go ${{ matrix.go-version }})
+    # The minimum-version leg keeps its versioned name. The toolchain leg uses a
+    # fixed name so a toolchain bump does not rename a required status check.
+    name: ${{ matrix.go-version == '1.25.0' && 'test (go 1.25.0)' || 'test (go toolchain)' }}
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
