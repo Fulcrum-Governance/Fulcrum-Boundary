@@ -124,13 +124,14 @@ Canonical: [`ARCHITECTURE.md`](../ARCHITECTURE.md),
 ## What is the difference between standalone and kernel mode?
 
 Standalone is the zero-dependency OSS path in this repo: YAML policies,
-in-process trust (a Beta evaluator), optional in-process budget tracking, and
-structured JSON audit via slog. Kernel mode is the commercial Fulcrum
-integration: Redis / NATS / Fulcrum API supply policy, trust, budget, escalation,
-audit, and envelope lifecycle. Kernel mode fails hard on incomplete
-configuration by design — Boundary should not start with a half-declared kernel
-connection, because that can turn an intended fail-closed deployment into a
-silently local one. Do not expect hosted/control-plane behavior from the
+in-process trust (a Beta evaluator), and structured JSON audit via slog. Kernel
+mode is the commercial Fulcrum integration: it defines contracts for policy,
+trust, budget, escalation, audit, and envelope lifecycle over Redis / NATS / the
+Fulcrum API, and the binary currently wires only trust. In both modes, budget
+checks are a library interface; the pipeline does not call it yet. Kernel mode
+fails hard on incomplete configuration by design — Boundary should not start
+with a half-declared kernel connection, because that can turn an intended
+fail-closed deployment into a silently local one. Do not expect hosted/control-plane behavior from the
 standalone path.
 
 Canonical: [`docs/STANDALONE_VS_KERNEL.md`](STANDALONE_VS_KERNEL.md).

@@ -301,10 +301,13 @@ acts as a wired witness for the budget and static-privilege invariants — it
 certifies that the named invariants held at decision time via a checker-validated
 artifact, not by the pipeline or decision record alone.
 
+Where it runs: only in the GitHub lethal-trifecta demo, on fixture inputs. No
+routed call gets a proof receipt, and there is no setting that turns one on.
+
 Allowed use: "The proof-receipt sidecar is the wired witness for the budget and
-static-privilege invariants." "Where the proof-receipt sidecar is configured, a
-wired witness for the budget/static-privilege invariants is attached to the
-decision record."
+static-privilege invariants." "In the GitHub lethal-trifecta demo, a wired
+witness for the budget/static-privilege invariants is attached to the decision
+record."
 
 Forbidden use: "Boundary wires a trust equilibrium to enforcement as a runtime
 certificate." "coupled to enforcement as a runtime certificate."

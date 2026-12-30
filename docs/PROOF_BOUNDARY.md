@@ -9,8 +9,8 @@ extracted from Lean.
 
 | Boundary behavior | Lean 4 theorem | Repo path | Correspondence |
 |---|---|---|---|
-| Budget check denies when remaining budget is below requested cost | `Fulcrum.budget_safety_guarantee` | `docs/proofs/lean/Proofs/BasicInvariants.lean` | design |
-| Local budget invariant wrapper | `Fulcrum.thm_budget_local` | `docs/proofs/lean/Proofs/BasicInvariants.lean` | design |
+| Budget check is designed to deny when remaining budget is below requested cost (library interface; the pipeline does not call it yet) | `Fulcrum.budget_safety_guarantee` | `docs/proofs/lean/Proofs/BasicInvariants.lean` | design |
+| Local budget invariant wrapper (used by the proof-receipt budget checker, which runs only in the demo described below) | `Fulcrum.thm_budget_local` | `docs/proofs/lean/Proofs/BasicInvariants.lean` | design |
 | Trust below theta triggers isolation or termination behavior | `Fulcrum.trust_termination_invariant` | `docs/proofs/lean/Proofs/TrustTermination.lean` | design |
 | Repeated failures eventually cross the trust threshold | `Fulcrum.trust_guaranteed_termination` | `docs/proofs/lean/Proofs/TrustTermination.lean` | design |
 | Failure accumulation monotonically degrades trust | `Fulcrum.trust_failure_degrades` | `docs/proofs/lean/Proofs/TrustTermination.lean` | design |
@@ -28,6 +28,10 @@ Boundary can attach a checker-validated proof-receipt sidecar for the budget and
 static-privilege invariants, bound to the decision record by `decision_hash`.
 The sidecar is invariant evidence attached to a decision, not a `` `proved` ``
 `decision_mode`, and Boundary does not emit `proved` decisions.
+
+The sidecar's checkers run in one place today: the GitHub lethal-trifecta demo
+(`boundary demo github-lethal-trifecta --evidence-pack DIR`), on fixture inputs.
+No routed call gets a proof receipt.
 
 The decision record itself is not validated by a formally verified checker; only
 the sidecar's named invariants are. The three theorem IDs and their predicates:
@@ -49,7 +53,8 @@ The proof lineage constrains the shape of Boundary's runtime behavior:
 - trust thresholds use the same 0.30 isolation and 0.60 degraded bands as the Fulcrum router;
 - repeated failures degrade trust instead of improving it;
 - isolated or terminated agents are denied before protected tool execution;
-- budget and privilege claims stay scoped to the invariant being enforced.
+- budget claims stay scoped to a library interface; the pipeline does not call it yet;
+- privilege claims stay scoped to the named invariant.
 
 The proof lineage does not prove that every deployment is safe. Deployment
 isolation, credential custody, policy quality, live service availability, and

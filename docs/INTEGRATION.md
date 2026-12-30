@@ -2,7 +2,7 @@
 
 Boundary runs in two modes:
 
-- `standalone`: local policy files, in-process trust, in-process budget checks, and JSON decision records.
+- `standalone`: local policy files, in-process trust, and JSON decision records. In-process budget checks exist as a library interface; the pipeline does not call it yet.
 - `kernel`: Boundary keeps the same pre-execution adapter surface and **defines integration contracts for all six seams** (policy, trust, budget, escalation, audit, envelope). It validates all six seam configs at startup and currently **wires the trust seam** (Redis IPC via `fulcrum-trust`). The remaining seam configs (policy engine, budget, escalation, audit, envelope) are validated configuration contracts; the binary does not yet consume them — local policies and slog audit remain in effect. Operators will see a startup notice when running in kernel mode.
 
 ## Interface Contracts
@@ -18,6 +18,8 @@ The shared seams are defined in `governance/providers.go`. Policies are not a se
 | `AuditPublisher` | `governance.SlogAuditPublisher` | `governance/kernel.NATSAuditPublisher` |
 | `EnvelopeManager` | `governance/standalone.LocalEnvelopeManager` | `governance/kernel.NATSEnvelopeManager` |
 | `ProofCorrespondence` | static proof map | static proof map |
+
+`CostPredictor` and `BudgetEnforcer` are a library interface in both modes. The pipeline does not call it yet, so the `boundary` binary checks no routed call against a budget.
 
 ## Kernel Configuration
 

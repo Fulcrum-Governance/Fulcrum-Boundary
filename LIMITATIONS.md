@@ -91,9 +91,13 @@ the source of a write is refused too. See
 ## Proof-receipt and checker correspondence
 
 Boundary does not emit `proved` decisions. The proof-receipt sidecar
-(proof-receipt-v0.1) is a wired witness for the budget and static-privilege
-invariants. It is a checker-validated artifact, bound to the decision record by
-decision_hash. The trust-termination behavior is expressed as a circuit-transition
+(proof-receipt-v0.1) is a checker-validated artifact for the budget and
+static-privilege invariants, bound to the decision record by decision_hash. It
+runs only in the GitHub lethal-trifecta demo
+(`boundary demo github-lethal-trifecta --evidence-pack DIR`), on fixture inputs;
+no routed call gets a proof receipt. Budget checks are a library interface; the
+pipeline does not call it yet, so the `boundary` binary does not deny a routed
+call for exceeding a budget. The trust-termination behavior is expressed as a circuit-transition
 consistency check (not a per-decision termination proof). The equilibrium
 correspondence — a hypothesis-level design correspondence to Nash-equilibrium and
 price-of-anarchy results stated in Lean 4, not built or checked here, — is a design constraint whose Lean sources are copied in `docs/proofs/`,
