@@ -17,8 +17,8 @@ type CostEstimate struct {
 }
 
 // CostPredictor estimates the cost of a governed request so a BudgetEnforcer can
-// decide whether it fits the remaining budget. It is a kernel-mode seam; the
-// standalone path does not enforce budgets.
+// decide whether it fits the remaining budget. It is a library interface; the
+// pipeline does not call it yet, in standalone or kernel mode.
 type CostPredictor interface {
 	// PredictCost returns a CostEstimate for req, or an error if no estimate can
 	// be produced. The estimate is advisory input to budget enforcement, not a
@@ -27,10 +27,11 @@ type CostPredictor interface {
 }
 
 // BudgetEnforcer admits or rejects spend against a tenant/agent budget. It is a
-// kernel-mode seam; the standalone path does not enforce budgets. The
-// proof-correspondence design intent is that a budget check denies when the
-// remaining budget is below the requested cost (see docs/PROOF_BOUNDARY.md);
-// that correspondence is a design constraint, not a runtime certificate.
+// library interface; the pipeline does not call it yet, in standalone or kernel
+// mode. The proof-correspondence design intent is that a budget check denies
+// when the remaining budget is below the requested cost (see
+// docs/PROOF_BOUNDARY.md); that correspondence is a design constraint, not a
+// runtime certificate.
 type BudgetEnforcer interface {
 	// CheckBudget reports whether cost is permitted for the given tenant and
 	// agent. It returns true to admit and false to reject; the error is a fault

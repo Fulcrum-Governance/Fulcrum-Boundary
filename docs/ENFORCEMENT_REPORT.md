@@ -33,7 +33,7 @@ For the **routed** tool classes, Boundary makes a verdict before execution:
 The request is denied fail-closed under specific conditions:
 
 - **Self-Protection:** Writes to Boundary's own binaries, configurations, or policy records (e.g., `.claude/settings.json`, `.claude/hooks/pretooluse.sh`) are strictly denied before the files are touched.
-- **Indeterminate Checks:** When a synchronous policy, budget, or trust check cannot produce a valid result (e.g., timeout, cancellation, missing identity), the outcome is `CHECK_INDETERMINATE`. It blocks execution rather than allowing it.
+- **Indeterminate Checks:** When a synchronous policy or trust check cannot produce a valid result (e.g., timeout, cancellation, missing identity), the outcome is `CHECK_INDETERMINATE`. It blocks execution rather than allowing it. Budget checks are a library interface; the pipeline does not call it yet.
 
 *Note: Missing binaries or other hook faults default to `ask` per the `BOUNDARY_HOOK_FAILMODE` mechanism, enabling the user to approve rather than fail-closed.*
 

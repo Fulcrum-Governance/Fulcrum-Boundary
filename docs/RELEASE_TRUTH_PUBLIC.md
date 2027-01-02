@@ -935,7 +935,9 @@ no preview surface to production.
 Boundary's decision record can carry a proof-receipt sidecar bound by
 decision_hash; attaching it does not change decision_hash and does not add a `proved`
 decision mode. The proof-receipt sidecar is checker-validated: it carries the
-wired witness for the budget and static-privilege invariants. Boundary's runtime
+wired witness for the budget and static-privilege invariants. Budget checks are a
+library interface; the pipeline does not call it yet. The proof-receipt sidecar
+runs only in the GitHub lethal-trifecta demo, on fixture inputs. Boundary's runtime
 behavior corresponds to a machine-checked equilibrium analysis (a Nash equilibrium
 and an exact price-of-anarchy bound) with Lean sources in `docs/proofs/`; that
 correspondence is a design constraint, not a runtime certificate, and trust

@@ -7,6 +7,11 @@ result as a checker-validated invariant line. The sidecar is bound to a specific
 record by `decision_hash`; it is not embedded in the record and does not change
 `decision_hash` or `decision_mode`.
 
+The checkers run in one place today: the GitHub lethal-trifecta demo
+(`boundary demo github-lethal-trifecta --evidence-pack DIR`), on fixture inputs.
+That demo runs the budget and static-privilege checkers; the trust-circuit
+checker is library code that only tests call. No routed call gets a proof receipt.
+
 The decision record itself is not validated by a formally verified checker; only
 the sidecar's named invariants are.
 

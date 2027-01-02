@@ -64,8 +64,9 @@ when `BOUNDARY_MA_CONFORMANCE=true` is set.
 
 - The adapter is preview until a live upstream Anthropic Managed Agents
   conformance run is recorded with operator-owned credentials.
-- Standalone budget tracking is in-process. Kernel-connected deployments should
-  sync budgets to Fulcrum's atomic budget engine.
+- Budget tracking is in-process and belongs to this adapter; it does not sync to
+  a Fulcrum service. The shared `BudgetEnforcer` contract is a library interface;
+  the pipeline does not call it yet.
 - Standalone trust tracking is in-process. Kernel-connected deployments should
   sync trust state to the Fulcrum trust bridge.
 - Dreaming or self-improvement sessions are governed only at the action

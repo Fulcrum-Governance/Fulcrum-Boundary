@@ -131,7 +131,8 @@ The proof-receipt sidecar is the **wired** witness for the budget and
 static-privilege invariants; trust termination is a **circuit-transition
 consistency** check, not a per-decision termination proof; the Nash/PoA
 correspondence is **machine-checked equilibrium analysis** with Lean sources in `docs/proofs/` — a design constraint, never a runtime certificate. Boundary
-does not couple a trust equilibrium to enforcement.
+does not couple a trust equilibrium to enforcement. The sidecar runs only in the
+GitHub lethal-trifecta demo, on fixture inputs; copy that mentions it must say so.
 
 Use "wired witness (budget/static-privilege)" where the proof-receipt sidecar is
 the subject. Use "circuit-transition (termination)" where the trust-termination
