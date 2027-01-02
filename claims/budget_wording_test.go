@@ -70,6 +70,9 @@ func TestBudgetWordingMatchesCode(t *testing.T) {
 			forbidden: []string{"where the proof-receipt sidecar is configured"},
 		},
 		{path: "docs/LANGUAGE_SYSTEM.md", required: []string{demoOnly}},
+		{path: "claims/boundary_claims.yaml", required: []string{"library interface", budgetCaveat, demoOnly}},
+		{path: "docs/CLAIMS_LEDGER.md", required: []string{"library interface", budgetCaveat, demoOnly}},
+		{path: "docs/RELEASE_TRUTH_PUBLIC.md", required: []string{"library interface", budgetCaveat, demoOnly}},
 	}
 	for _, tc := range cases {
 		t.Run(tc.path, func(t *testing.T) {
